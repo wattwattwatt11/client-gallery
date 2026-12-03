@@ -14,10 +14,12 @@ A self-hosted client gallery for photographers, built as a lightweight alternati
 - Tap ♡ to pick photos for retouching, with an optional pick limit and per-photo notes. Submitting the selection locks it.
 - Photos grouped into folders (e.g. ceremony / outdoor / dinner), and folders can be hidden
 - Download a single original, or a ZIP of everything, the retouched set or the picks. Originals are served untouched.
+- On retouched photos, tap ✎ “needs adjustment” and describe the change, then submit. Re-uploading the same filename marks it “updated” for the client.
 
 **For you (`/admin`)**
 - Drag-and-drop upload. A file with the same name replaces the old one. Thumbnails and web-size copies are generated automatically.
 - See which photos the client picked, with their notes
+- Revision requests on retouched photos: see each note, copy the filenames for Lightroom, start a new round
 - Copy all picked filenames in one click, then paste them into Lightroom's Library Filter (Text → Filename → Contains) to select every pick at once
 - Cover focal point, cover style, grid layout and spacing are adjustable per gallery
 - Sort by capture time (EXIF DateTimeOriginal, including sub-seconds), by filename, or by manual drag-and-drop

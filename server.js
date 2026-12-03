@@ -197,6 +197,21 @@ function statsFor(gid, days) {
 }
 const localTime = (col) => `strftime('%Y-%m-%d %H:%M', ${col}, '${TZ}')`;
 
+// ---------- 精修微调：客户对精修照片提出「需要微调」+ 备注 ----------
+db.exec(`
+  CREATE TABLE IF NOT EXISTS revisions (
+    gallery_id TEXT NOT NULL REFERENCES galleries(id) ON DELETE CASCADE,
+    photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+    note TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    done_at TEXT,                 -- 摄影师重新上传同名精修图后自动记录
+    PRIMARY KEY (gallery_id, photo_id)
+  );
+`);
+if (!galleryCols.includes('revision_submitted_at')) db.exec('ALTER TABLE galleries ADD COLUMN revision_submitted_at TEXT');
+// 图片网址带上版本号：同名照片替换后浏览器会重新下载，不会显示旧图
+const ver = (p) => String(p.stored || '').slice(0, 8);
+
 const validDesign = (f, v) => {
   if (f === 'cover_focus') return /^\d{1,3}(\.\d+)?% \d{1,3}(\.\d+)?%$/.test(v);
   return DESIGN[f].values.includes(v);
@@ -280,6 +295,7 @@ app.get('/api/admin/galleries', requireAdmin, (req, res) => {
       (SELECT COUNT(*) FROM photos p WHERE p.gallery_id = g.id AND p.set_name = 'original') AS original_count,
       (SELECT COUNT(*) FROM photos p WHERE p.gallery_id = g.id AND p.set_name = 'retouched') AS retouched_count,
       (SELECT COUNT(*) FROM favorites f WHERE f.gallery_id = g.id) AS favorite_count,
+      (SELECT COUNT(*) FROM revisions r WHERE r.gallery_id = g.id AND r.done_at IS NULL) AS revision_pending,
       COALESCE(g.cover_photo_id, (SELECT id FROM photos p WHERE p.gallery_id = g.id ORDER BY id LIMIT 1)) AS cover_id
     FROM galleries g ORDER BY g.created_at DESC`).all();
   res.json(rows);
@@ -296,9 +312,11 @@ app.post('/api/admin/galleries', requireAdmin, (req, res) => {
 
 app.get('/api/admin/galleries/:gid', requireAdmin, loadGallery, (req, res) => {
   const folders = foldersOf(req.gallery.id);
-  const photos = sortPhotos(q('SELECT id, set_name, filename, width, height, size, folder_id, taken_at, sort_pos FROM photos WHERE gallery_id = ?').all(req.gallery.id), folders, req.gallery.sort_mode);
+  const photos = sortPhotos(q('SELECT id, set_name, filename, width, height, size, folder_id, taken_at, sort_pos, stored FROM photos WHERE gallery_id = ?').all(req.gallery.id), folders, req.gallery.sort_mode)
+    .map(({ stored, ...p }) => ({ ...p, v: ver({ stored }) }));
   const favorites = q('SELECT photo_id, note, created_at FROM favorites WHERE gallery_id = ?').all(req.gallery.id);
-  res.json({ gallery: req.gallery, photos, favorites, folders });
+  const revisions = q('SELECT photo_id, note, created_at, done_at FROM revisions WHERE gallery_id = ?').all(req.gallery.id);
+  res.json({ gallery: req.gallery, photos, favorites, folders, revisions });
 });
 
 // ---------- 统计 ----------
@@ -331,6 +349,17 @@ app.get('/api/admin/galleries/:gid/stats', requireAdmin, loadGallery, (req, res)
     FROM events e LEFT JOIN photos p ON p.id = e.photo_id
     WHERE e.gallery_id = ? AND e.type IN ('visit', 'zip', 'download') ORDER BY e.created_at DESC, e.id DESC LIMIT 30`).all(gid);
   res.json(s);
+});
+
+// 微调：解锁让客户继续修改 / 开始新一轮（清空本轮全部微调需求）
+app.post('/api/admin/galleries/:gid/revisions/unlock', requireAdmin, loadGallery, (req, res) => {
+  q('UPDATE galleries SET revision_submitted_at = NULL WHERE id = ?').run(req.gallery.id);
+  res.json({ ok: true });
+});
+app.post('/api/admin/galleries/:gid/revisions/reset', requireAdmin, loadGallery, (req, res) => {
+  q('DELETE FROM revisions WHERE gallery_id = ?').run(req.gallery.id);
+  q('UPDATE galleries SET revision_submitted_at = NULL WHERE id = ?').run(req.gallery.id);
+  res.json({ ok: true });
 });
 
 // ---------- 文件夹 ----------
@@ -443,6 +472,11 @@ app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, upload.s
       ? q('UPDATE photos SET stored = ?, width = ?, height = ?, size = ?, folder_id = ?, taken_at = ? WHERE id = ?').run(stored, web.width, web.height, req.file.size, folderId, takenAt, existing.id)
       : q('INSERT INTO photos (gallery_id, set_name, filename, stored, width, height, size, folder_id, taken_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
           .run(req.gallery.id, set, filename, stored, web.width, web.height, req.file.size, folderId, takenAt);
+    if (existing && set === 'retouched' && q("UPDATE revisions SET done_at = datetime('now') WHERE photo_id = ? AND done_at IS NULL").run(existing.id).changes
+      && !q('SELECT 1 FROM revisions WHERE gallery_id = ? AND done_at IS NULL').get(req.gallery.id)) {
+      // 这一轮全部改好了：自动解锁，客户可以再提下一轮
+      q('UPDATE galleries SET revision_submitted_at = NULL WHERE id = ?').run(req.gallery.id);
+    }
     res.json({ id: existing ? existing.id : Number(info.lastInsertRowid), filename, width: web.width, height: web.height, format: meta.format });
   } catch (e) {
     fs.rmSync(tmp, { force: true });
@@ -482,14 +516,15 @@ app.get('/api/g/:gid', loadGallery, (req, res) => {
   // 隐藏文件夹里的照片客户看不到
   const folders = foldersOf(g.id).filter((f) => !f.hidden).map(({ id, name }) => ({ id, name }));
   const photos = sortPhotos(q(`
-    SELECT p.id, p.set_name, p.filename, p.width, p.height, p.folder_id, p.taken_at, p.sort_pos FROM photos p
+    SELECT p.id, p.set_name, p.filename, p.width, p.height, p.folder_id, p.taken_at, p.sort_pos, p.stored FROM photos p
     LEFT JOIN folders f ON f.id = p.folder_id
     WHERE p.gallery_id = ? AND COALESCE(f.hidden, 0) = 0
       AND (p.set_name = 'original' OR ? = 1)`).all(g.id, g.offer_retouch ? 1 : 0), folders, g.sort_mode)
-    .map(({ taken_at, sort_pos, ...p }) => p);
+    .map(({ taken_at, sort_pos, stored, ...p }) => ({ ...p, v: ver({ stored }) }));
   const favorites = q('SELECT photo_id, note FROM favorites WHERE gallery_id = ?').all(g.id);
+  const revisions = g.offer_retouch ? q('SELECT photo_id, note, done_at FROM revisions WHERE gallery_id = ?').all(g.id) : [];
   track(req, res, g.id, 'visit');
-  res.json({ gallery: { ...publicGallery(g), cover_id }, photos, favorites, folders });
+  res.json({ gallery: { ...publicGallery(g), cover_id }, photos, favorites, folders, revisions });
 });
 
 // 客户放大看某张照片时由页面上报
@@ -518,6 +553,37 @@ app.put('/api/g/:gid/favorites/:pid', loadGallery, requireAccess, (req, res) => 
 app.delete('/api/g/:gid/favorites/:pid', loadGallery, requireAccess, (req, res) => {
   if (req.gallery.submitted_at && !isAdmin(req)) return res.status(409).json({ error: '选片已提交，如需修改请联系摄影师' });
   q('DELETE FROM favorites WHERE gallery_id = ? AND photo_id = ?').run(req.gallery.id, req.params.pid);
+  res.json({ ok: true });
+});
+
+// 客户对精修照片标记「需要微调」（可写备注）；提交后锁定，摄影师解锁或开新一轮才能再改
+function revisionGuard(req, res) {
+  const g = req.gallery;
+  if (!g.offer_retouch) return res.status(403).json({ error: '这个相册不提供精修' });
+  if (g.revision_submitted_at && !isAdmin(req)) return res.status(409).json({ error: '微调需求已提交，如需修改请联系摄影师' });
+  const p = q("SELECT id FROM photos WHERE id = ? AND gallery_id = ? AND set_name = 'retouched'").get(req.params.pid, g.id);
+  if (!p) return res.status(404).json({ error: '照片不存在' });
+  return p;
+}
+app.put('/api/g/:gid/revisions/:pid', loadGallery, requireAccess, (req, res) => {
+  const p = revisionGuard(req, res); if (!p?.id) return;
+  // 已经改好的照片再提一次 = 新的需求，清掉「已更新」
+  q(`INSERT INTO revisions (gallery_id, photo_id, note) VALUES (?, ?, ?)
+     ON CONFLICT (gallery_id, photo_id) DO UPDATE SET note = excluded.note,
+       done_at = CASE WHEN ? THEN NULL ELSE done_at END`)
+    .run(req.gallery.id, p.id, String(req.body.note || '').slice(0, 1000), req.body.again ? 1 : 0);
+  res.json({ ok: true });
+});
+app.delete('/api/g/:gid/revisions/:pid', loadGallery, requireAccess, (req, res) => {
+  const p = revisionGuard(req, res); if (!p?.id) return;
+  q('DELETE FROM revisions WHERE gallery_id = ? AND photo_id = ?').run(req.gallery.id, p.id);
+  res.json({ ok: true });
+});
+app.post('/api/g/:gid/revisions/submit', loadGallery, requireAccess, (req, res) => {
+  if (!req.gallery.offer_retouch) return res.status(403).json({ error: '这个相册不提供精修' });
+  const { n } = q('SELECT COUNT(*) AS n FROM revisions WHERE gallery_id = ? AND done_at IS NULL').get(req.gallery.id);
+  if (n === 0) return res.status(400).json({ error: '还没有标记需要微调的照片' });
+  q("UPDATE galleries SET revision_submitted_at = datetime('now') WHERE id = ?").run(req.gallery.id);
   res.json({ ok: true });
 });
 

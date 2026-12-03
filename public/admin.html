@@ -255,6 +255,7 @@ async function renderList() {
           <div class="muted" style="margin-bottom:10px">${esc(g.event_date || '')} ${esc(g.subtitle || '')}</div>
           <span class="badge">原片 ${g.original_count}</span><span class="badge">精修 ${g.retouched_count}</span>
           ${g.submitted_at ? `<span class="badge ok">已选 ${g.favorite_count} ✓</span>` : g.favorite_count ? `<span class="badge warn">选片中 ${g.favorite_count}</span>` : ''}
+          ${g.revision_pending && g.revision_submitted_at ? `<span class="badge warn">待微调 ${g.revision_pending}</span>` : ''}
         </div>
       </div>`).join('') || '<p class="muted">还没有相册，点击右上角新建一个吧。</p>'}
     </div>`;
@@ -322,6 +323,11 @@ async function renderGallery(id) {
       <h3>客户选片 ${!g.offer_retouch ? '<span class="badge warn">未提供精修</span>' : g.submitted_at ? `<span class="badge ok">已提交 ✓ ${esc(g.submitted_at)}</span>` : `<span class="badge">${D.favorites.length ? '客户选片中' : '等待客户选片'}</span>`}</h3>
       <div id="favBox"></div>
     </div>
+
+    ${g.offer_retouch && (D.revisions.length || D.photos.some((p) => p.set_name === 'retouched')) ? `<div class="panel">
+      <h3>精修微调 ${revBadge(g)}</h3>
+      <div id="revBox"></div>
+    </div>` : ''}
 
     <div class="panel">
       <div class="tabs2">
@@ -411,6 +417,9 @@ async function renderGallery(id) {
     if ($('unlock')) $('unlock').onclick = async () => { await api('PATCH', '/api/admin/galleries/' + id, { submitted_at: null }); toast('已解锁'); renderGallery(id); };
   }
 
+  // 精修微调
+  if ($('revBox')) renderRevisions(g);
+
   // 文件夹（只用于原片）
   const folders = D.folders;
   const folderById = new Map(folders.map((f) => [f.id, f]));
@@ -424,7 +433,7 @@ async function renderGallery(id) {
   const coverId = g.cover_photo_id || D.photos.reduce((m, p) => Math.min(m, p.id), Infinity);
   const showFolder = setTab === 'original' && curFolder === 'all' && folders.length;
   $('thumbs').innerHTML = list.map((p) => `
-    <div class="thumb ${p.id === coverId ? 'cover' : ''} ${selected.has(p.id) ? 'sel' : ''}" data-id="${p.id}" style="background-image:url(/img/${p.id}/thumb)" title="${esc(p.filename)}${p.taken_at ? '\n拍摄：' + p.taken_at.slice(0, 19) : ''}">
+    <div class="thumb ${p.id === coverId ? 'cover' : ''} ${selected.has(p.id) ? 'sel' : ''}" data-id="${p.id}" style="background-image:url(/img/${p.id}/thumb?v=${p.v})" title="${esc(p.filename)}${p.taken_at ? '\n拍摄：' + p.taken_at.slice(0, 19) : ''}">
       ${favIds.has(p.id) ? '<span class="fav">♥</span>' : ''}
       <div class="ops"><button data-cover="${p.id}">设为封面</button><button data-del="${p.id}">删除</button></div>
       <div class="fn">${showFolder && p.folder_id ? esc(folderById.get(p.folder_id)?.name) + ' · ' : ''}${esc(p.filename)}</div>
@@ -843,6 +852,40 @@ function drawBars(el, daily) {
     hit.addEventListener('pointerleave', () => tip.classList.add('hidden'));
   });
   el.innerHTML = ''; el.append(svg, tip);
+}
+
+// ---------- 精修微调 ----------
+function revBadge(g) {
+  const pend = D.revisions.filter((r) => !r.done_at).length, done = D.revisions.length - pend;
+  if (!D.revisions.length) return '<span class="badge">暂无微调需求</span>';
+  if (g.revision_submitted_at && pend) return `<span class="badge warn">客户已提交 ${pend} 张待调整 · ${esc(g.revision_submitted_at)}</span>`;
+  if (pend) return `<span class="badge">客户标记中 ${pend} 张（未提交）</span>`;
+  return `<span class="badge ok">已全部更新 ${done} 张 ✓</span>`;
+}
+function renderRevisions(g) {
+  const id = g.id;
+  const list = D.revisions.map((r) => ({ ...r, photo: D.photos.find((p) => p.id === r.photo_id) })).filter((r) => r.photo)
+    .sort((a, b) => (!!a.done_at - !!b.done_at) || a.photo.filename.localeCompare(b.photo.filename, undefined, { numeric: true }));
+  const pend = list.filter((r) => !r.done_at);
+  const names = pend.map((r) => r.photo.filename.replace(/\.[^.]+$/, ''));
+  $('revBox').innerHTML = list.length ? `
+    <p class="muted">客户在「精修」里标了 <b style="color:var(--ink)">需要微调</b> 的照片。调整好后，在下面「精修」分组<b style="color:var(--ink)">上传同名文件</b>就会替换，并自动标成「已更新」，客户那边也会看到。</p>
+    ${pend.length ? `<textarea class="list" readonly id="revNames">${esc(names.join(', '))}</textarea>` : ''}
+    <div class="row" style="margin:10px 0 20px">
+      ${pend.length ? `<button class="btn small solid" id="copyRev">复制待调整文件名（Lightroom）</button>` : ''}
+      ${g.revision_submitted_at ? `<button class="btn small" id="revUnlock">解锁，允许客户修改</button>` : ''}
+      <button class="btn small" id="revReset">开始新一轮（清空本轮）</button>
+    </div>
+    <table><tr><th></th><th>文件名</th><th>客户想怎么调</th><th>状态</th></tr>
+      ${list.map((r) => `<tr><td><img src="/img/${r.photo_id}/thumb?v=${r.photo.v}" loading="lazy"></td><td>${esc(r.photo.filename)}</td><td>${esc(r.note) || '<span class="muted">（没写备注）</span>'}</td>
+        <td>${r.done_at ? `<span class="badge ok">已更新</span>` : '<span class="badge warn">待调整</span>'}</td></tr>`).join('')}
+    </table>` : '<p class="muted">客户还没有提出微调。客户在相册的「精修」里，可以对每张照片点 ✎「需要微调」并写下想改的地方，然后提交。</p>';
+  if ($('copyRev')) $('copyRev').onclick = () => copy($('revNames').value, `已复制 ${pend.length} 个文件名`);
+  if ($('revUnlock')) $('revUnlock').onclick = async () => { await api('POST', `/api/admin/galleries/${id}/revisions/unlock`); toast('已解锁，客户可以继续修改微调需求'); renderGallery(id); };
+  if ($('revReset')) $('revReset').onclick = async () => {
+    if (!confirm('清空这一轮所有微调记录，让客户可以重新提出新的微调吗？（照片不会被删除）')) return;
+    await api('POST', `/api/admin/galleries/${id}/revisions/reset`); toast('已开始新一轮'); renderGallery(id);
+  };
 }
 </script>
 </body>
