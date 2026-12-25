@@ -128,6 +128,12 @@
   .round { border-top: 1px solid var(--line); padding: 10px 0; font-size: 13px; }
   .ver { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
   .ver img { width: 90px; height: 66px; object-fit: cover; }
+  .brandcols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; } @media (max-width: 760px) { .brandcols { grid-template-columns: 1fr; } }
+  #logoNow img { display: block; max-width: 140px; max-height: 48px; } input[type=color] { width: 52px; height: 36px; padding: 2px; border: 1px solid var(--line); background: var(--surface); }
+  #brandPrev { border: 1px solid var(--line); padding: 28px 20px; text-align: center; } #brandPrev .pt { font-size: 30px; line-height: 1.2; margin: 14px 0 6px; } #brandPrev img { max-width: 140px; max-height: 48px; }
+  #brandPrev .pb { display: inline-block; padding: 10px 20px; font-size: 13px; margin-top: 16px; }
+  .found { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 14px; } .found button { border: 0; background: none; padding: 0; text-align: left; font-size: 12px; min-width: 0; }
+  .found i { display: block; aspect-ratio: 3/2; background: #ece8e2 center/cover no-repeat; margin-bottom: 6px; } .found span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* 访问数据 */
   .stathead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
   .stathead h3 { margin: 0; }
@@ -174,7 +180,7 @@
 <div id="app" class="hidden">
   <header class="top"><div class="bar">
     <h1 onclick="location.hash=''">Gallery Admin</h1>
-    <div class="row"><button class="btn ghost small" id="notifCfg">通知设置</button><button class="btn ghost small" id="logout">退出</button></div>
+    <div class="row"><button class="btn ghost small" id="brandCfg">品牌设置</button><button class="btn ghost small" id="notifCfg">通知设置</button><button class="btn ghost small" id="logout">退出</button></div>
   </div></header>
   <div class="wrap" id="view"></div>
 </div>
@@ -218,6 +224,46 @@
 </dialog>
 
 <dialog id="photoDlg" class="wide" style="width:min(680px, calc(100% - 32px))"><div id="photoBox"></div></dialog>
+
+<dialog id="brandDlg" class="wide" style="width:min(860px, calc(100% - 32px));max-height:92vh">
+  <form id="brandForm">
+    <div class="row between" style="margin-bottom:6px"><h2>品牌设置</h2><button type="button" class="btn ghost small" onclick="brandDlg.close()">关闭</button></div>
+    <p class="muted" style="margin-top:0">所有相册一起用。留空的项目不会显示给客户。</p>
+    <h3 style="margin-top:22px">外观</h3>
+    <div class="brandcols"><div>
+      <div class="field"><label>工作室名称</label><input name="name" maxlength="60"></div>
+      <div class="dlabel">Logo <span class="muted">· PNG、SVG 透明背景最好</span></div>
+      <div class="row" style="margin-bottom:18px"><span id="logoNow"></span><button type="button" class="btn small" id="logoUp">上传 Logo</button><button type="button" class="btn small ghost" id="logoDel">移除</button></div>
+      <div class="dlabel">主题</div>
+      <div class="seg" data-b="theme" style="margin-bottom:18px"><button type="button" data-v="classic">经典</button><button type="button" data-v="modern">现代</button><button type="button" data-v="editorial">杂志</button></div>
+      <div class="field"><label for="bFont">标题字体</label><select name="font" id="bFont"><option value="auto">跟随主题</option><option value="cormorant">Cormorant + 宋体（优雅）</option><option value="jost">Jost + 苹方（简洁）</option><option value="playfair">Playfair + 宋体（杂志）</option></select></div>
+      <div class="row" style="gap:28px">
+        <div><div class="dlabel">主色 <span class="muted">· 按钮和重点</span></div><div class="row"><input type="color" data-c="accent" aria-label="主色"><button type="button" class="btn small ghost" data-nc="accent">用默认</button></div></div>
+        <div><div class="dlabel">背景颜色</div><div class="row"><input type="color" data-c="bg" aria-label="背景颜色"><button type="button" class="btn small ghost" data-nc="bg">用默认</button></div></div>
+      </div>
+    </div><div><div class="dlabel">预览</div><div id="brandPrev"></div></div></div>
+    <h3 style="margin-top:28px">联系方式（显示在相册最下面）</h3>
+    <div class="grid2">
+      <div class="field"><label>署名</label><input name="signature" maxlength="80" placeholder="例如：Photographed by Watt"></div>
+      <div class="field"><label>版权文字</label><input name="copyright" maxlength="120" placeholder="例如：© 2026 Watt Photo"></div>
+      <div class="field"><label>邮箱</label><input name="email" inputmode="email"></div>
+      <div class="field"><label>电话</label><input name="phone" inputmode="tel"></div>
+      <div class="field"><label>即时通讯链接（WhatsApp 用 wa.me/60…）</label><input name="chat" inputmode="url"></div>
+      <div class="field"><label>网站</label><input name="website" inputmode="url"></div>
+      <div class="field"><label>Instagram 网址</label><input name="instagram" inputmode="url"></div>
+      <div class="field"><label>Facebook 网址</label><input name="facebook" inputmode="url"></div>
+      <div class="field"><label>小红书网址</label><input name="xiaohongshu" inputmode="url"></div>
+      <div class="field"><label>新相册的语言</label><select name="lang"><option value="zh">简体中文</option><option value="en">English</option></select></div>
+    </div>
+    <h3 style="margin-top:12px">使用说明</h3>
+    <p class="muted">相册下面会自动说明哪些是精修、怎么备份、链接有效到几号。版权和社交平台能不能发，请在这里写你自己的规定。</p>
+    <div class="grid2">
+      <div class="field"><label>中文相册</label><textarea name="usage_zh" rows="4" maxlength="1000" placeholder="例如：照片可以自由分享到社交平台，请标注摄影师。商业用途请先联系我。"></textarea></div>
+      <div class="field"><label>英文相册</label><textarea name="usage_en" rows="4" maxlength="1000"></textarea></div>
+    </div>
+    <div class="row" style="justify-content:flex-end"><button class="btn solid">保存</button></div>
+  </form>
+</dialog>
 
 <dialog id="cfgDlg">
   <form id="cfgForm">
@@ -264,11 +310,11 @@ async function start() {
 addEventListener('hashchange', route);
 function route() {
   selected.clear(); curFolder = 'all';
-  const [id, part] = location.hash.slice(1).split('/');
+  const [id, part, pid] = location.hash.slice(1).split('/');
   if (!id) return renderList();
   favFilter = part === 'note' ? 'new' : 'all'; revFilter = part === 'tweak' ? 'todo' : 'all';
   if (part === 'unlinked') setTab = 'retouched';
-  renderGallery(id, part);
+  renderGallery(id, part).then(() => { if (part === 'photo' && D?.photos.some((p) => p.id === +pid)) openPhoto(+pid); });
 }
 
 // ---------- 相册列表 ----------
@@ -294,10 +340,11 @@ async function renderList() {
       ${todos.map((t) => `<button class="todo" data-go="${t.g.id}/${PART[t.type]}"><span><b>${esc(t.g.title)}</b> · ${esc(t.text)}</span><span class="muted">${t.type === 'change' && t.g.change_request_note ? '「' + esc(t.g.change_request_note.slice(0, 30)) + '」' : '去处理 →'}</span></button>`).join('') || '<p class="muted" style="margin:10px 0 0">目前没有要处理的事。</p>'}</div>
     <div class="panel hidden" id="notifs"></div>
     <div class="lbar"><div class="seg" id="boxSeg">${[['live', '进行中'], ['arch', '归档'], ['trash', '回收站']].map(([k, t]) => `<button data-v="${k}">${t} ${box[k].length}</button>`).join('')}</div>
-      <input id="lq" type="search" placeholder="搜索标题、副标题、日期" aria-label="搜索相册">
+      <input id="lq" type="search" placeholder="搜索相册，或照片文件名、文件夹、备注" aria-label="搜索相册和照片">
       <select id="lstatus" aria-label="状态">${Object.entries(STATUS).map(([k, [t]]) => `<option value="${k}">${t}</option>`).join('')}</select>
       <select id="lsort" aria-label="排序">${Object.entries(SORTS).map(([k, [t]]) => `<option value="${k}">按${t}</option>`).join('')}</select></div>
     <div id="cards"></div>
+    <div id="found"></div>
     <div class="panel" id="siteStats" style="margin-top:32px"></div>`;
   $('lq').value = L_.q; $('lstatus').value = L_.status; $('lsort').value = L_.sort;
   const paint = () => {
@@ -318,11 +365,21 @@ async function renderList() {
   };
   paint(); renderNotifs();
   $('boxSeg').querySelectorAll('button').forEach((b) => b.onclick = () => { L_.box = b.dataset.v; paint(); });
-  $('lq').oninput = (e) => { L_.q = e.target.value; paint(); };
+  $('lq').oninput = (e) => { L_.q = e.target.value; paint(); clearTimeout(findT); findT = setTimeout(findPhotos, 250); };
   $('lstatus').onchange = (e) => { L_.status = e.target.value; paint(); }; $('lsort').onchange = (e) => { L_.sort = e.target.value; paint(); };
   $('todos').querySelectorAll('[data-go]').forEach((b) => b.onclick = () => location.hash = b.dataset.go);
   $('newBtn').onclick = () => { $('newForm').reset(); $('newPw').value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); $('newDlg').showModal(); };
   renderStats($('siteStats'), null);
+}
+// 跨相册找照片
+let findT = null;
+async function findPhotos() {
+  const box = $('found'), text = L_.q.trim(); if (!box) return;
+  if (text.length < 2) { box.innerHTML = ''; return; }
+  let r; try { r = await api('GET', '/api/admin/search?q=' + encodeURIComponent(text)); } catch (e) { return toast(e.message); }
+  if (text !== L_.q.trim() || !$('found')) return; // 又打了别的字
+  box.innerHTML = `<h3 style="margin:32px 0 0">照片 ${r.more ? '前 60 张，请输入更多字缩小范围' : r.list.length}</h3>` + (r.list.length ? `<div class="found">${r.list.map((p) => `<button data-go="${p.gallery_id}/photo/${p.id}"><i style="background-image:url(/img/${p.id}/thumb?v=${p.v})"></i><span title="${esc(p.filename)}">${esc(p.filename)}</span><span class="muted" style="font-size:12px">${esc(p.title)}${p.set_name === 'retouched' ? ' · 精修' : p.folder ? ' · ' + esc(p.folder) : ''}</span>${p.note ? `<span class="muted" style="font-size:12px" title="${esc(p.note)}">「${esc(p.note)}」</span>` : ''}</button>`).join('')}</div>` : '<p class="muted">没有找到照片。</p>');
+  box.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => location.hash = b.dataset.go);
 }
 function cardHtml(g) {
   const hot = g.todos[0], dl = g.download && { done: '已下载', ready: '打包好未下载', preparing: '打包中', failed: '下载失败', expired: '下载过期' }[g.download.status];
@@ -353,6 +410,43 @@ async function renderNotifs() {
   });
 }
 setInterval(() => { if (!document.hidden && $('notifs')) renderNotifs().catch(() => {}); }, 60e3);
+// ---------- 品牌设置 ----------
+const THEME_LOOK = { classic: ['#faf8f5', '#1f1d1a', 'cormorant'], modern: ['#ffffff', '#111111', 'jost'], editorial: ['#f4efe6', '#2a241c', 'playfair'] };
+const FONT_LOOK = { cormorant: ["'Cormorant Garamond', 'Songti SC', serif", ''], jost: ["'Jost', 'PingFang SC', sans-serif", 'Jost:wght@300;400'], playfair: ["'Playfair Display', 'Songti SC', serif", 'Playfair+Display:wght@400'] };
+let B = null;
+function paintBrand() {
+  const [bg, ink, f] = THEME_LOOK[B.theme], font = FONT_LOOK[B.font === 'auto' ? f : B.font], main = B.accent || ink;
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
+  if (font[1] && !document.querySelector(`link[data-f="${font[1]}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${font[1]}&display=swap` })), document.head.lastElementChild.dataset.f = font[1];
+  $('brandForm').querySelectorAll('[data-b] button').forEach((b) => b.classList.toggle('active', B[b.parentElement.dataset.b] === b.dataset.v));
+  $('brandForm').querySelectorAll('[data-c]').forEach((i) => i.value = B[i.dataset.c] || (i.dataset.c === 'bg' ? bg : ink));
+  $('brandForm').querySelectorAll('[data-nc]').forEach((b) => b.style.visibility = B[b.dataset.nc] ? '' : 'hidden');
+  $('logoNow').innerHTML = B.logo ? `<img src="${esc(B.logo)}" alt="目前的 Logo">` : ''; $('logoDel').classList.toggle('hidden', !B.logo);
+  $('brandPrev').style.cssText = `background:${B.bg || bg};color:${ink}`;
+  $('brandPrev').innerHTML = `${B.logo ? `<img src="${esc(B.logo)}" alt="">` : `<span style='font-family:${font[0]}'>${esc(B.name)}</span>`}<div class="pt" style="font-family:${font[0].replace(/"/g, '')}">Jason &amp; Mia 婚礼</div><small>2026 年 11 月 26 日</small><br><span class="pb" style="background:${main};color:${1.05 / (lum(main) + 0.05) >= 4.5 ? '#fff' : '#111'}">提交选片</span>`;
+}
+$('brandCfg').onclick = async () => {
+  try { B = await api('GET', '/api/admin/brand'); } catch (e) { return toast(e.message); }
+  for (const el of $('brandForm').elements) if (el.name) el.value = B[el.name] ?? '';
+  paintBrand(); $('brandDlg').showModal();
+};
+$('brandForm').querySelectorAll('[data-b] button').forEach((b) => b.onclick = () => { B[b.parentElement.dataset.b] = b.dataset.v; paintBrand(); });
+$('brandForm').querySelectorAll('[data-c]').forEach((i) => i.oninput = () => { B[i.dataset.c] = i.value; paintBrand(); });
+$('brandForm').querySelectorAll('[data-nc]').forEach((b) => b.onclick = () => { B[b.dataset.nc] = ''; paintBrand(); });
+$('bFont').onchange = (e) => { B.font = e.target.value; paintBrand(); };
+$('brandForm').elements.name.oninput = (e) => { B.name = e.target.value; paintBrand(); };
+$('logoUp').onclick = () => pickFile(async (f) => {
+  const fd = new FormData(); fd.append('file', f);
+  const r = await fetch('/api/admin/brand/logo', { method: 'POST', body: fd }), d = await r.json().catch(() => ({}));
+  if (!r.ok) return toast(d.error || '上传失败');
+  B.logo = d.logo; B.logo_alpha = d.logo_alpha; paintBrand(); toast(d.logo_alpha ? 'Logo 已更新' : 'Logo 已更新。它没有透明背景，所以不会放在封面照片上');
+});
+$('logoDel').onclick = async () => { try { await api('DELETE', '/api/admin/brand/logo'); B.logo = ''; paintBrand(); toast('Logo 已移除'); } catch (e) { toast(e.message); } };
+$('brandForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const { logo, logo_alpha, ...body } = { ...B, ...Object.fromEntries(new FormData(e.target)) };
+  try { await api('PUT', '/api/admin/brand', body); toast('品牌设置已保存'); $('brandDlg').close(); } catch (err) { toast(err.message); }
+};
 $('notifCfg').onclick = async () => {
   const c = await api('GET', '/api/admin/settings');
   $('cfgEmails').value = c.notify_emails;
@@ -419,6 +513,10 @@ async function renderGallery(id, part) {
             <div><div class="dlabel">照片大小</div><div class="seg" data-field="thumb_size"><button data-v="small">小</button><button data-v="regular">标准</button><button data-v="large">大</button></div></div>
             <div><div class="dlabel">照片间距</div><div class="seg" data-field="grid_spacing"><button data-v="regular">标准</button><button data-v="large">宽松</button></div></div>
           </div>
+          <div class="row" style="gap:28px">
+            <div><div class="dlabel" style="margin-top:22px">主题</div><div class="seg" data-field="theme"><button data-v="auto">跟随品牌</button><button data-v="classic">经典</button><button data-v="modern">现代</button><button data-v="editorial">杂志</button></div></div>
+            <div><div class="dlabel" style="margin-top:22px">客户页面语言</div><div class="seg" data-field="lang"><button data-v="zh">中文</button><button data-v="en">English</button></div></div>
+          </div>
         </div>
       </div>
     </div>
@@ -474,6 +572,8 @@ async function renderGallery(id, part) {
           <div class="field"><label>副标题</label><input name="subtitle" value="${esc(g.subtitle)}"></div>
           <div class="field"><label>拍摄日期</label><input name="event_date" type="date" value="${esc(g.event_date)}"></div>
           <div class="field"><label>可选精修张数（0 = 不限）</label><input name="select_limit" type="number" min="0" value="${g.select_limit}"></div>
+          <div class="field"><label>欢迎文字（封面下面，留空不显示）</label><textarea name="welcome" rows="4" maxlength="500">${esc(g.welcome)}</textarea></div>
+          <div class="field"><label>拍摄故事（留空不显示）</label><textarea name="story" rows="4" maxlength="5000">${esc(g.story)}</textarea></div>
         </div>
         <div class="dlabel">主客户可以做什么 <span class="muted">· 亲友链接只能看照片和推荐，不能下载</span></div>
         <div class="row" style="gap:22px;margin-bottom:20px;font-size:14px">
@@ -640,7 +740,8 @@ async function renderGallery(id, part) {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target));
     body.select_limit = +body.select_limit || 0; for (const k of ['allow_view', 'allow_select', 'allow_download_retouched', 'allow_download_original']) body[k] = e.target[k].checked ? 1 : 0;
-    await api('PATCH', '/api/admin/galleries/' + id, body); toast('已保存'); renderGallery(id);
+    try { await api('PATCH', '/api/admin/galleries/' + id, body); } catch (err) { return toast(err.message); }
+    toast('已保存'); renderGallery(id);
   };
   $('delGallery').onclick = async () => {
     if (!confirm(`删除相册「${g.title}」？\n客户的链接会马上打不开。相册会放进回收站 30 天，期间可以恢复。`)) return;
@@ -1055,7 +1156,7 @@ const ACTION = {
   archive: '归档相册', unarchive: '取消归档', gallery_trash: '放进回收站', gallery_restore: '从回收站恢复',
   ev_visit: '打开相册', ev_view: '放大看', ev_download: '下载成功', ev_zip_start: '开始打包下载', ev_zip: '打包下载完成', ev_zip_fail: '打包失败',
 };
-const SETTING = { title: '标题', subtitle: '副标题', event_date: '拍摄日期', select_limit: '可选张数', cover_photo_id: '封面', allow_view: '允许查看', allow_select: '允许选片', allow_download_original: '下载原片', allow_download_retouched: '下载精修', offer_retouch: '提供精修', submitted_at: '提交状态' };
+const SETTING = { title: '标题', subtitle: '副标题', event_date: '拍摄日期', select_limit: '可选张数', cover_photo_id: '封面', allow_view: '允许查看', allow_select: '允许选片', allow_download_original: '下载原片', allow_download_retouched: '下载精修', offer_retouch: '提供精修', submitted_at: '提交状态', welcome: '欢迎文字', story: '拍摄故事' };
 const parse = (v) => { try { return JSON.parse(v); } catch { return v; } };
 function auditDetail(r) {
   const b = parse(r.before), a = parse(r.after);
