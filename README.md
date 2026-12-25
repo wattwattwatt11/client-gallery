@@ -4,7 +4,7 @@ A self-hosted client gallery for photographers, built as a lightweight alternati
 
 [中文说明 → README.zh-CN.md](README.zh-CN.md)
 
-> **Note:** the interface is currently in Chinese (Simplified). Translations are welcome. See [Contributing](#contributing).
+> **Note:** the interface is available in English and Simplified Chinese. The admin opens in Chinese by default; click **English** on the sign-in page to switch.
 
 ## Features
 
