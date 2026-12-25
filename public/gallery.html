@@ -102,7 +102,21 @@
   #lb #lbRev { width: auto; padding: 0 14px; border-radius: 21px; gap: 6px; font-size: 13px; white-space: nowrap; }
   #lb #lbRev .icon { width: 18px; height: 18px; }
 
+  .tile .rev-tag.wait { background: #e8eef7; color: #2c4f7c; }
+  .tile.out img { opacity: .28; }
+  .sec { font-family: var(--serif); font-weight: 400; font-size: 24px; margin: 34px 0 12px; }
+  .sec:first-child { margin-top: 0; } .sec small { font-family: var(--sans); font-size: 12px; color: var(--muted); margin-left: 6px; }
+  /* 筛选 */
+  #filters { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; overflow-x: auto; scrollbar-width: none; }
+  #filters::-webkit-scrollbar { display: none; }
+  #filters button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); white-space: nowrap; }
+  #filters button.on { border-color: var(--ink); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  #filters .res { flex: none; font-size: 13px; color: var(--muted); margin-left: auto; padding-left: 8px; }
+  .tile .pickn { position: absolute; inset: 0; background: rgba(0,0,0,.35); color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; }
+  #topBtn { position: fixed; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 55; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 4px 16px rgba(0,0,0,.1); font-size: 13px; }
   /* 底部选片栏 */
+  .ring { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: conic-gradient(#fff calc(var(--p) * 1%), rgba(255,255,255,.25) 0); }
+  .ring i { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 14px; }
   #selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--ink); color: #fff; padding: 14px 24px calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: wrap; }
   #selbar .count { font-size: 14px; letter-spacing: .05em; }
   #selbar .count b { font-family: var(--serif); font-size: 26px; font-weight: 400; margin: 0 4px; }
@@ -131,10 +145,34 @@
   #lb .counter { font-size: 12px; color: var(--muted); letter-spacing: .1em; }
   #lb .sug { font-size: 13px; color: #8a5a14; margin-top: 6px; }
   #lb .sug:empty { display: none; }
-  #lb textarea { width: 100%; max-width: 560px; border: 1px solid var(--line); background: var(--surface); padding: 10px 12px; font-size: 13px; resize: none; outline: none; margin-top: 8px; }
+  #lb textarea { width: 100%; max-width: 560px; border: 1px solid var(--line); background: var(--surface); padding: 10px 12px; font-size: 13px; resize: vertical; outline: none; margin-top: 8px; min-height: 76px; max-height: 40vh; }
   #lb textarea:focus { border-color: var(--ink); }
 
+  #lb .marks { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+  .marks button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--ink); }
+  .marks button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  #lbState { font-size: 12px; color: var(--muted); min-height: 18px; margin-top: 4px; }
+  #lbState.bad { color: #b3261e; } #lbState button { border: 0; background: none; text-decoration: underline; color: inherit; padding: 8px; }
+  #lbChat { max-width: 560px; margin: 8px auto 0; text-align: left; font-size: 13px; line-height: 1.6; max-height: 26vh; overflow: auto; }
+  #lbChat div { padding: 6px 0; border-bottom: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+  #lbChat b { font-weight: 500; } #lbChat small { color: var(--muted); margin-left: 6px; }
+  #lbAct { display: flex; justify-content: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  #lbAct .btn { min-height: 44px; }
+  dialog textarea { width: 100%; min-height: 88px; padding: 10px 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; margin: 8px 0 12px; }
+  dialog .facts { margin: 0 0 14px; padding: 0; list-style: none; } dialog .facts li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  dialog .hot { background: #fdf3e6; color: #8a5a14; padding: 12px 14px; margin: 0 0 14px; }
+  /* 并排比较 */
+  #cmp { position: fixed; inset: 0; z-index: 110; background: var(--bg); display: flex; flex-direction: column; }
+  #cmp .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; font-size: 13px; }
+  #cmp .top button { min-height: 44px; min-width: 44px; border: 1px solid var(--line); background: var(--surface); padding: 0 12px; }
+  #cmpGrid { flex: 1; min-height: 0; display: grid; gap: 6px; padding: 0 6px calc(6px + env(safe-area-inset-bottom)); }
+  #cmpGrid figure { margin: 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface); }
+  #cmpGrid img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  #cmpGrid .marks { display: flex; } #cmpGrid .marks button { flex: 1; padding: 0 4px; border-width: 1px 0 0; }
+
   @media (max-width: 760px) {
+    #lb textarea { font-size: 16px; }
+    #filters { margin: 0 6px 14px; } .sec { margin-left: 6px; }
     nav .bar { flex-wrap: wrap; padding: 10px 16px; gap: 6px; }
     nav .brand { font-size: 18px; flex-basis: 60%; }
     nav .actions { flex: 0; order: 2; }
@@ -194,15 +232,18 @@
 
   <main>
     <div class="notice" id="notice"></div>
+    <div id="filters" class="hidden"></div>
     <div id="grid"></div>
     <div class="empty hidden" id="empty"></div>
   </main>
 
   <div id="selbar" class="hidden">
+    <span class="ring hidden" id="selRing"><i></i></span>
     <span class="count"><span id="selWord">已选</span><b id="selCount">0</b><span id="selLimit"></span></span>
     <button class="btn small" id="viewSel">查看已选</button>
     <button class="btn small solid" id="submitSel">提交选片</button>
   </div>
+  <button id="topBtn" class="hidden" aria-label="回到顶部"></button>
   <div id="revbar" class="hidden">
     <span class="count">需要微调<b id="revCount">0</b>张</span>
     <button class="btn small" id="submitRev">提交微调</button>
@@ -214,6 +255,7 @@
     <span class="name" id="lbName"></span>
     <div class="tools">
       <button class="iconbtn" id="lbRev" aria-label="需要微调" title="这张需要微调 (F)"><svg class="icon"><use href="#i-pen"/></svg><span>需要微调</span></button>
+      <button class="iconbtn" id="lbCmp" aria-label="并排比较" title="和后面的照片并排比较 (C)"><svg class="icon"><use href="#i-cols"/></svg></button>
       <button class="iconbtn" id="lbHeart" aria-label="选这张" title="选这张 (F)"><svg class="icon heart"><use href="#i-heart"/></svg></button>
       <a class="iconbtn" id="lbDl" title="下载原图"><svg class="icon"><use href="#i-download"/></svg></a>
       <button class="iconbtn" id="lbClose" aria-label="关闭" title="关闭 (Esc)"><svg class="icon"><use href="#i-x"/></svg></button>
@@ -227,9 +269,16 @@
   <div class="bottom">
     <div class="counter" id="lbCounter"></div>
     <div class="sug" id="lbSug"></div>
-    <textarea id="lbNote" rows="2" class="hidden" placeholder="给摄影师的精修备注（可选），例如：帮我修一下手臂、换个天空……"></textarea>
+    <div class="marks hidden" id="lbMarks"></div>
+    <div id="lbChat"></div>
+    <div id="lbAct"></div>
+    <textarea id="lbNote" rows="3" aria-label="备注" class="hidden" placeholder="给摄影师的精修备注（可选），例如：帮我修一下手臂、换个天空……"></textarea>
+    <div id="lbState" role="status"></div>
   </div>
 </div>
+
+<div id="cmp" class="hidden" role="dialog" aria-label="并排比较"><div class="top"><button id="cmpPrev" aria-label="前面几张">←</button><button id="cmpN"></button><span id="cmpPos"></span><button id="cmpNext" aria-label="后面几张">→</button><button id="cmpClose">关闭</button></div><div id="cmpGrid"></div></div>
+<dialog id="askDlg" aria-labelledby="askTitle"><div class="dhead"><h2 id="askTitle"></h2><button class="x" id="askClose" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button></div><div class="dbody" id="askBody"></div></dialog>
 
 <dialog id="dlDlg" aria-labelledby="dlTitle"><div class="dhead"><h2 id="dlTitle">下载照片</h2><button class="x" id="dlClose" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button></div><div class="dbody" id="dlBody"></div></dialog>
 
@@ -239,6 +288,7 @@
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-cols" viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
@@ -247,7 +297,7 @@
 <script>
 const gid = location.pathname.split('/').pop();
 const $ = (id) => document.getElementById(id);
-let G, photos = [], folders = [], favs = new Map(), revs = new Map(), sugs = new Map(), tab = null, view = [], cur = -1;
+let G, photos = [], folders = [], favs = new Map(), revs = new Map(), sugs = new Map(), marks = new Map(), msgs = new Map(), round = 0, tab = null, filter = 'all', view = [], cur = -1;
 // 图片网址带版本号：摄影师替换同名照片后，浏览器会拿到新图
 const img = (p, size) => `/i/${gid}/${p.id}/${size}${p.v ? '?v=' + p.v : ''}`;
 
@@ -275,6 +325,8 @@ async function load() {
     favs = new Map((G.role === 'guest' ? data.suggestions : data.favorites).map((f) => [f.photo_id, f.note]));
     sugs = new Map();
     if (G.role !== 'guest') for (const x of data.suggestions) sugs.set(x.photo_id, [...(sugs.get(x.photo_id) || []), x]);
+    marks = new Map(data.marks.map((m) => [m.photo_id, m])); round = data.round;
+    msgs = new Map(); for (const m of data.messages) msgs.set(m.photo_id, [...(msgs.get(m.photo_id) || []), m]);
     revs = new Map((data.revisions || []).map((r) => [r.photo_id, r]));
     $('pw').classList.add('hidden'); $('app').classList.remove('hidden');
     render();
@@ -309,6 +361,18 @@ const dlTitle = (p) => (p.set_name === 'retouched' ? '下载精修成片' : '下
 const canRev = (p) => p.set_name === 'retouched' && proofOn() && !isGuest();
 const revPending = () => [...revs.values()].filter((r) => !r.done_at);
 const revLocked = () => !!G.revision_submitted_at;
+const REV = { open: ['需要微调', ''], working: ['处理中', ''], updated: ['已更新，待你确认', 'wait'], declined: ['摄影师有回复', 'wait'], confirmed: ['已确认 ✓', 'done'] };
+const revTag = (p) => { const rv = canRev(p) && revs.get(p.id); return rv ? `<span class="rev-tag ${REV[rv.status][1]}">${REV[rv.status][0]}</span>` : ''; };
+const revWait = () => [...revs.values()].filter((r) => r.status === 'updated' || r.status === 'declined');
+// 备选 / 确定 / 排除
+const markOf = (p) => (favs.has(p.id) ? 'yes' : marks.get(p.id)?.mark || null);
+const canMark = (p) => canPick(p) && !isGuest() && !G.submitted_at;
+const replied = (p) => msgs.get(p.id)?.at(-1)?.role === 'admin';
+const fmtTime = (t) => new Date(t.replace(' ', 'T') + (t.endsWith('Z') ? '' : 'Z')).toLocaleString('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+// 照片区的起点（导航列是固定的，它自己的位置会跟着滚动变，不能拿来算）
+const topY = () => document.querySelector('main').offsetTop - document.querySelector('nav').offsetHeight;
+const goTab = (t, f = 'all') => { tab = t; filter = f; refresh(); document.querySelector('nav').scrollIntoView({ behavior: 'smooth' }); };
+const refresh = () => { renderTabs(); renderGrid(); renderSelbar(); renderDownloads(); };
 
 function render() {
   document.title = G.title;
@@ -318,8 +382,8 @@ function render() {
   $('hero').className = 'cover-' + (G.cover_style || 'center');
   if (G.cover_id) Object.assign($('coverImg').style, { backgroundImage: `url(/i/${gid}/${G.cover_id}/web)`, backgroundPosition: G.cover_focus || '50% 50%' });
   // 已交付精修时默认先看精修，否则先看全部照片选片
-  if (!tab || (!viewFor(tab).length && tab !== 'favorites')) tab = byset('retouched').length && (G.submitted_at || isGuest()) ? 'retouched' : 'original';
-  renderTabs(); renderGrid(); renderSelbar(); renderDownloads();
+  if (!tab || (!viewFor(tab).length && tab !== 'favorites')) tab = byset('retouched').length && (G.submitted_at || G.delivered_at || isGuest()) ? 'retouched' : 'original';
+  refresh();
 }
 
 // 标签：tab = 'retouched' | 'favorites' | 'original'（全部照片）| 'f:<文件夹id>' | 'f:none'（其他）
@@ -345,7 +409,7 @@ function renderTabs() {
   if (folders.length && other && other < byset('original').length) groupB.push(['f:none', '其他', other]);
   const btn = ([k, label, n]) => `<button class="tab ${k === tab ? 'active' : ''}" data-k="${k}">${label}<span class="n">${n}</span></button>`;
   $('tabs').innerHTML = groupA.map(btn).join('') + (groupA.length ? '<span class="tab-sep"></span>' : '') + groupB.map(btn).join('');
-  $('tabs').querySelectorAll('.tab').forEach((b) => b.onclick = () => { tab = b.dataset.k; renderTabs(); renderGrid(); renderSelbar(); renderDownloads(); });
+  $('tabs').querySelectorAll('.tab').forEach((b) => b.onclick = () => { const past = scrollY > topY(); tab = b.dataset.k; filter = 'all'; refresh(); if (past) scrollTo(0, topY()); });
   $('tabs').querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
@@ -353,10 +417,12 @@ function renderNotice() {
   const n = $('notice'); n.className = 'notice';
   const proofing = proofOn() && byset('original').length && tab !== 'retouched';
   if (tab === 'retouched' && proofOn() && !isGuest()) {
-    const pend = revPending().length, done = [...revs.values()].filter((r) => r.done_at).length;
-    if (revLocked() && pend) { n.classList.add('done'); n.innerHTML = `✓ 已提交 <strong>${pend}</strong> 张微调需求，摄影师正在处理。如需修改请联系摄影师。`; }
-    else n.innerHTML = '精修完成的照片，点击图片可查看大图与下载 ✨<br>哪张还想再调整，点照片上的 ✎「需要微调」并写下想改的地方，最后点底部「提交微调」。'
-      + (done ? `<br><strong>${done}</strong> 张已按你的要求更新（标有「已更新」）。` : '');
+    const pend = revPending().length, wait = revWait().length;
+    const head = G.delivered_at ? '<strong>成片已交付 ✨</strong> 点右上角「下载」可以一次拿到全部。<br>' : '';
+    if (wait) { n.classList.add('done'); n.innerHTML = `<strong>${wait} 张微调已更新，等你确认。</strong>点开照片看看，满意就点「满意」，还想改可以继续说明。${revLocked() && pend ? `<br>另外 ${pend} 张摄影师还在处理。` : ''}`; }
+    else if (revLocked() && pend) { n.classList.add('done'); n.innerHTML = `✓ 已提交 <strong>${pend}</strong> 张微调，等待摄影师处理。`; }
+    else if (revs.size && !pend) n.innerHTML = head + '微调都确认好了，谢谢你 ♡';
+    else n.innerHTML = head + '哪张还想再调整，点照片上的 ✎「需要微调」并写下想改的地方，最后点底部「提交微调」。';
     return;
   }
   if (!proofing) { n.innerHTML = ''; return; }
@@ -368,15 +434,46 @@ function renderNotice() {
   if (!G.can.select && !G.submitted_at) { n.innerHTML = '选片目前没有开放，如需选片请联系摄影师。'; return; }
   if (G.submitted_at) {
     n.classList.add('done');
-    n.innerHTML = `✓ 已提交 <strong>${favs.size}</strong> 张选片，摄影师正在为你精修。如需修改请联系摄影师。`;
+    n.innerHTML = `✓ 已于 ${fmtTime(G.submitted_at)} 提交 <strong>${favs.size}</strong> 张选片${round > 1 ? `（第 ${round} 次）` : ''}，${G.delivered_at ? '成片已交付，请看「精修」。' : G.selection_locked_at ? '摄影师正在为你精修。' : '等待摄影师处理。'}`
+      + (G.selection_locked_at || !G.can.select ? '<br>如需修改请联系摄影师。' : G.change_requested_at ? '<br>已申请修改，等摄影师解锁后就能重新选。' : '<br><button class="btn small" id="askChange" style="margin-top:10px;min-height:44px">申请修改选片</button>');
+    if ($('askChange')) $('askChange').onclick = askChange;
   } else {
-    n.innerHTML = `点击照片上的 ♡ 挑选要精修的照片${G.select_limit ? `（共可选 <strong>${G.select_limit}</strong> 张）` : ''}，<br>打开大图后可以给摄影师留下修图备注，选好后点击底部「提交选片」。`;
+    n.innerHTML = `${round ? '<strong>选片已解锁，可以修改了。</strong>改好后记得再提交一次。<br>' : ''}点击照片上的 ♡ 挑选要精修的照片${G.select_limit ? `（共可选 <strong>${G.select_limit}</strong> 张）` : ''}，<br>打开大图后可以给摄影师留下修图备注；还在犹豫的先标「备选」。选好后点击底部「提交选片」。`;
   }
+}
+
+// 筛选：选片用
+const FILTERS = [
+  ['all', '全部', () => true],
+  ['todo', '未决定', (p) => !markOf(p)],
+  ['maybe', '备选', (p) => markOf(p) === 'maybe'],
+  ['yes', '已确定', (p) => markOf(p) === 'yes'],
+  ['noted', '有备注', (p) => !!favs.get(p.id)],
+  ['bare', '未写备注', (p) => favs.has(p.id) && !favs.get(p.id)],
+  ['no', '已排除', (p) => markOf(p) === 'no'],
+];
+const filterOn = () => proofOn() && !isGuest() && !['retouched', 'suggested'].includes(tab) && G.can.select;
+let picking = null; // 正在挑要比较的照片
+function renderFilters() {
+  const box = $('filters'), all = viewFor(tab), show = filterOn() && all.length > 0;
+  box.classList.toggle('hidden', !show);
+  if (!show) { filter = 'all'; picking = null; return all; }
+  const list = tab === 'favorites' ? FILTERS.filter(([k]) => ['all', 'noted', 'bare'].includes(k)) : FILTERS;
+  if (!list.some(([k]) => k === filter)) filter = 'all';
+  const out = all.filter(FILTERS.find(([k]) => k === filter)[2]), left = box.scrollLeft;
+  box.innerHTML = picking
+    ? `<button data-go ${picking.length < 2 ? 'disabled' : ''} class="on">比较这 ${picking.length} 张</button><button data-stop>取消</button><span class="res">点 2 到 4 张照片</span>`
+    : list.map(([k, t, f]) => `<button data-f="${k}" class="${k === filter ? 'on' : ''}" aria-pressed="${k === filter}">${t} ${all.filter(f).length}</button>`).join('') + (out.length > 1 ? '<button data-pick>并排比较</button>' : '') + `<span class="res">显示 ${out.length} 张</span>`;
+  box.scrollLeft = left;
+  box.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { filter = b.dataset.f; renderGrid(); });
+  if (box.querySelector('[data-pick]')) box.querySelector('[data-pick]').onclick = () => { picking = []; renderGrid(); };
+  if (picking) { box.querySelector('[data-stop]').onclick = () => { picking = null; renderGrid(); }; box.querySelector('[data-go]').onclick = () => { const ids = picking; picking = null; renderGrid(); openCmp(photos.filter((p) => ids.includes(p.id)), 0, ids.length, true); }; }
+  return out;
 }
 
 function renderGrid() {
   renderNotice();
-  view = viewFor(tab);
+  view = renderFilters();
   // 排列：justified 等高行 / masonry 瀑布流 / square 方格
   // 照片大小：small 小（与最初版本一样）/ regular 标准 / large 大
   const style = G.grid_style || 'justified', size = G.thumb_size || 'regular', mobile = innerWidth < 760;
@@ -387,45 +484,55 @@ function renderGrid() {
     ? (style === 'square' ? { small: 4, regular: 3, large: 2 } : { small: 3, regular: 2, large: 1 })[size]
     : Math.max(2, Math.round(W / target));
   const H = (mobile ? { small: 150, regular: 190, large: 240 } : { small: 280, regular: 360, large: 460 })[size];
-  grid.className = 'grid-' + style + (G.grid_spacing === 'large' ? ' gap-large' : '');
-  grid.style.setProperty('--cols', cols);
+  grid.className = G.grid_spacing === 'large' ? 'gap-large' : '';
   const tile = (p, i) => {
     const r = (p.width / p.height) || 1.5, on = favs.has(p.id);
     const canHeart = canPick(p);
-    const rv = canRev(p) ? revs.get(p.id) : null, revOn = !!rv && !rv.done_at;
+    const rv = canRev(p) ? revs.get(p.id) : null, revOn = !!rv && !rv.done_at, pn = picking ? picking.indexOf(p.id) : -1;
     const box = style === 'justified' ? `style="width:${r * H}px;flex-grow:${r}"` : '';
     const pad = style === 'square' ? 100 : 100 / r;
     // 小图 800px、大图 2400px（长边），让浏览器按显示尺寸挑选，视网膜屏也清晰
     const tw = r >= 1 ? 800 : Math.round(800 * r), ww = r >= 1 ? 2400 : Math.round(2400 * r);
     const shown = style === 'justified' ? `${Math.round(r * H)}px` : `${Math.ceil(100 / cols)}vw`;
-    return `<div class="tile ${on ? 'heart-on' : ''} ${revOn ? 'rev-on' : ''}" data-i="${i}" ${box}>
+    return `<div class="tile ${on ? 'heart-on' : ''} ${revOn ? 'rev-on' : ''} ${markOf(p) === 'no' && filter !== 'no' ? 'out' : ''}" data-i="${i}" ${box}>
       <i style="display:block;padding-bottom:${pad}%"></i>
       <img loading="lazy" src="${img(p, 'thumb')}" srcset="${img(p, 'thumb')} ${tw}w, ${img(p, 'web')} ${ww}w" sizes="${shown}" alt="${esc(p.filename)}" onload="this.classList.add('loaded')">
       <div class="overlay"></div>
-      ${on && favs.get(p.id) ? '<span class="note-dot">有备注</span>' : ''}
-      ${sugTag(p)}
-      ${rv ? `<span class="rev-tag ${rv.done_at ? 'done' : ''}">${rv.done_at ? '已更新 ✓' : '需要微调'}</span>` : ''}
+      <span class="tags">${tags(p)}</span>
+      ${pn >= 0 ? `<span class="pickn">${pn + 1}</span>` : ''}
       <div class="acts">
         ${canDl(p) ? `<a class="dl" href="/i/${gid}/${p.id}/full" download title="${dlTitle(p)}" aria-label="${dlTitle(p)}" onclick="event.stopPropagation()"><svg class="icon"><use href="#i-download"/></svg></a>` : ''}
-        ${canRev(p) ? `<button class="rb ${revOn ? 'rev-on' : ''}" title="需要微调"><svg class="icon"><use href="#i-pen"/></svg></button>` : ''}
-        ${canHeart ? `<button class="hb ${on ? 'heart-on' : ''}" title="选这张"><svg class="icon heart"><use href="#i-heart"/></svg></button>` : ''}
+        ${canRev(p) ? `<button class="rb ${revOn ? 'rev-on' : ''}" title="需要微调" aria-label="需要微调"><svg class="icon"><use href="#i-pen"/></svg></button>` : ''}
+        ${canHeart ? `<button class="hb ${on ? 'heart-on' : ''}" title="选这张" aria-label="${on ? '取消选择' : '选这张'}"><svg class="icon heart"><use href="#i-heart"/></svg></button>` : ''}
       </div>
     </div>`;
   };
-  if (style === 'masonry') {
-    // 按顺序放进当前最短的一列，保持从左到右的阅读顺序
-    const columns = Array.from({ length: cols }, () => ({ h: 0, html: '' }));
-    view.forEach((p, i) => {
-      const c = columns.reduce((a, b) => (b.h < a.h ? b : a));
-      c.html += tile(p, i); c.h += (p.height / p.width) || 0.67;
-    });
-    grid.innerHTML = columns.map((c) => `<div class="mcol">${c.html}</div>`).join('');
-  } else {
-    grid.innerHTML = view.map(tile).join('');
-  }
+  const block = (list) => {
+    let html;
+    if (style === 'masonry') {
+      // 按顺序放进当前最短的一列，保持从左到右的阅读顺序
+      const columns = Array.from({ length: cols }, () => ({ h: 0, html: '' }));
+      list.forEach(([p, i]) => {
+        const c = columns.reduce((a, b) => (b.h < a.h ? b : a));
+        c.html += tile(p, i); c.h += (p.height / p.width) || 0.67;
+      });
+      html = columns.map((c) => `<div class="mcol">${c.html}</div>`).join('');
+    } else html = list.map(([p, i]) => tile(p, i)).join('');
+    return `<div class="grid-${style}" style="--cols:${cols}">${html}</div>`;
+  };
+  // 「全部照片」按文件夹分段，长页面比较容易找
+  const rows = view.map((p, i) => [p, i]);
+  const secs = tab === 'original' && folders.length ? [...folders.map((f) => [f.name, rows.filter(([p]) => p.folder_id === f.id)]), ['其他', rows.filter(([p]) => !p.folder_id)]].filter(([, l]) => l.length) : [];
+  grid.innerHTML = secs.length > 1 ? secs.map(([name, l]) => `<h2 class="sec">${esc(name)}<small>${l.length} 张</small></h2>${block(l)}`).join('') : block(rows);
   grid.querySelectorAll('.tile').forEach((t) => {
     const i = +t.dataset.i;
-    t.onclick = () => openLb(i);
+    t.onclick = () => {
+      if (!picking) return openLb(i);
+      const id = view[i].id, at = picking.indexOf(id);
+      if (at >= 0) picking.splice(at, 1); else if (picking.length < 4) picking.push(id); else return toast('最多一次比较 4 张');
+      renderFilters();
+      grid.querySelectorAll('.tile').forEach((x) => { x.querySelector('.pickn')?.remove(); const n = picking.indexOf(view[+x.dataset.i].id); if (n >= 0) x.insertAdjacentHTML('beforeend', `<span class="pickn">${n + 1}</span>`); });
+    };
     const hb = t.querySelector('.hb');
     if (hb) hb.onclick = (e) => { e.stopPropagation(); toggleFav(view[i]); };
     const rb = t.querySelector('.rb');
@@ -433,9 +540,13 @@ function renderGrid() {
   });
   const empty = $('empty');
   empty.classList.toggle('hidden', view.length > 0);
-  empty.textContent = tab === 'favorites' ? '还没有选择照片 — 点击照片上的 ♡ 开始挑选' : '照片即将上传，敬请期待';
+  empty.textContent = filter !== 'all' ? '没有符合的照片' : tab === 'favorites' ? '还没有选择照片 — 点击照片上的 ♡ 开始挑选' : '照片即将上传，敬请期待';
 }
 
+const tags = (p) => {
+  const m = markOf(p), top = revTag(p) || (replied(p) ? '<span class="rev-tag wait">摄影师有回复</span>' : m === 'maybe' ? '<span class="rev-tag wait">备选</span>' : m === 'no' ? '<span class="rev-tag">已排除</span>' : sugTag(p));
+  return (favs.get(p.id) ? '<span class="note-dot">有备注</span>' : '') + top;
+};
 const sugTag = (p) => (sugs.has(p.id) ? `<span class="rev-tag">${esc([...new Set(sugs.get(p.id).map((x) => x.name))].join('、'))}推荐</span>` : '');
 function renderSelbar() {
   const revShow = tab === 'retouched' && proofOn() && !revLocked() && revPending().length > 0;
@@ -449,21 +560,45 @@ function renderSelbar() {
   $('submitSel').classList.toggle('hidden', isGuest());
   $('selLimit').textContent = G.select_limit && !isGuest() ? ` / ${G.select_limit} 张` : ' 张';
   $('submitSel').disabled = favs.size === 0;
+  // 进度环：离上限还差几张
+  const ring = G.select_limit && !isGuest(), left = G.select_limit - favs.size;
+  $('selRing').classList.toggle('hidden', !ring);
+  if (ring) { $('selRing').style.setProperty('--p', Math.min(100, favs.size / G.select_limit * 100)); $('selRing').firstElementChild.textContent = left > 0 ? left : '✓'; $('selRing').setAttribute('aria-label', left > 0 ? `还可以选 ${left} 张` : '已选满'); $('selRing').title = left > 0 ? `还可以选 ${left} 张` : '已选满'; }
+}
+// ---------- 弹窗 ----------
+function ask(title, html) { $('askTitle').textContent = title; $('askBody').innerHTML = html; if (!$('askDlg').open) $('askDlg').showModal(); }
+$('askClose').onclick = () => $('askDlg').close();
+async function send(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); $('askDlg').close(); } catch (e) { btn.disabled = false; toast(e.message); if (e.status === 409) { $('askDlg').close(); load(); } }
 }
 $('submitRev').onclick = async () => {
-  const n = revPending().length;
-  const noNote = revPending().filter((r) => !r.note.trim()).length;
-  if (!confirm(`确认提交这 ${n} 张照片的微调需求吗？提交后将无法再修改。${noNote ? `\n（有 ${noNote} 张没有写备注，摄影师可能不知道要改哪里）` : ''}`)) return;
-  try { await api('POST', `/api/g/${gid}/revisions/submit`); G.revision_submitted_at = new Date().toISOString(); toast('已提交，摄影师会尽快帮你调整 ✨'); render(); }
-  catch (e) { toast(e.message); }
+  if (!await saveNote() || !await flushDrafts()) return toast('有备注还没保存成功，请检查网络后再提交');
+  const list = revPending(), noNote = list.filter((r) => !(r.note || '').trim()).length;
+  ask('提交微调', `<ul class="facts"><li><span>需要微调</span><b>${list.length} 张</b></li><li><span>写了说明</span><b>${list.length - noNote} 张</b></li></ul>
+    ${noNote ? `<p class="hot">有 ${noNote} 张没有写说明，摄影师可能不知道要改哪里。</p>` : ''}<p class="meta" style="margin:0 0 14px">提交后要等摄影师处理，这段时间不能再增减。</p>
+    <button class="btn solid" id="askGo">提交这 ${list.length} 张</button><button class="btn ghost" id="askBack" style="margin-top:8px">再看看</button>`);
+  $('askBack').onclick = () => $('askDlg').close();
+  $('askGo').onclick = (e) => send(e.target, async () => { await api('POST', `/api/g/${gid}/revisions/submit`, { count: list.length }); toast('已提交，等待摄影师处理'); await load(); scrollTo(0, topY()); });
 };
-$('viewSel').onclick = () => { tab = 'favorites'; renderTabs(); renderGrid(); renderDownloads(); document.querySelector('nav').scrollIntoView({ behavior: 'smooth' }); };
+$('viewSel').onclick = () => goTab('favorites');
 $('submitSel').onclick = async () => {
-  const short = G.select_limit && favs.size < G.select_limit ? `\n（你还可以再选 ${G.select_limit - favs.size} 张）` : '';
-  if (!confirm(`确认提交这 ${favs.size} 张照片进行精修吗？提交后将无法再修改。${short}`)) return;
-  try { await api('POST', `/api/g/${gid}/submit`); G.submitted_at = new Date().toISOString(); toast('已提交，谢谢！摄影师会尽快为你精修 ✨'); render(); }
-  catch (e) { toast(e.message); }
+  if (!await saveNote() || !await flushDrafts()) return toast('有备注还没保存成功，请检查网络后再提交');
+  const n = favs.size, left = G.select_limit ? G.select_limit - n : 0, maybe = [...marks.values()].filter((m) => m.mark === 'maybe').length;
+  const names = new Map(folders.map((f) => [f.id, f.name])), per = new Map();
+  for (const p of photos) if (favs.has(p.id)) { const k = names.get(p.folder_id) || '其他'; per.set(k, (per.get(k) || 0) + 1); }
+  ask('提交选片', `${left > 0 ? `<p class="hot">还可以再选 <b>${left}</b> 张</p>` : ''}
+    <ul class="facts"><li><span>已选</span><b>${n}${G.select_limit ? ' / ' + G.select_limit : ''} 张</b></li><li><span>写了备注</span><b>${[...favs.values()].filter(Boolean).length} 张</b></li>
+    ${folders.length ? `<li><span>来自</span><span style="text-align:right">${[...per].map(([k, c]) => `${esc(k)} ${c} 张`).join('、')}</span></li>` : ''}${maybe ? `<li><span>备选（不会提交）</span><b>${maybe} 张</b></li>` : ''}</ul>
+    <p class="meta" style="margin:0 0 14px">提交后不能直接修改。想改的话可以申请，由摄影师解锁。</p>
+    <button class="btn solid" id="askGo">${left > 0 ? `就提交这 ${n} 张` : `提交这 ${n} 张`}</button><button class="btn ghost" id="askBack" style="margin-top:8px">${left > 0 ? '继续选' : '再看看'}</button>`);
+  $('askBack').onclick = () => $('askDlg').close();
+  $('askGo').onclick = (e) => send(e.target, async () => { await api('POST', `/api/g/${gid}/submit`, { count: n }); toast('已提交，等待摄影师处理'); await load(); scrollTo(0, topY()); });
 };
+function askChange() {
+  ask('申请修改选片', `<label for="askText">想改什么？（可选）</label><textarea id="askText" maxlength="1000" placeholder="例如：想把第 3 张换成另一张"></textarea><button class="btn solid" id="askGo">送出申请</button>`);
+  $('askGo').onclick = (e) => send(e.target, async () => { await api('POST', `/api/g/${gid}/change-request`, { note: $('askText').value }); toast('已通知摄影师'); await load(); });
+}
 
 // ---------- 下载 ----------
 function renderDownloads() { $('dlBtn').classList.toggle('hidden', !G.can.original && !G.can.retouched); }
@@ -528,31 +663,74 @@ function showJob(job, x, first) {
 }
 
 async function toggleFav(p) {
-  if (G.submitted_at) return toast('选片已提交，如需修改请联系摄影师');
+  if (G.submitted_at) return toast(isGuest() || G.selection_locked_at ? '选片已提交，如需修改请联系摄影师' : '选片已提交，想改可以点上面的「申请修改选片」');
   if (!G.can.select) return toast('这个相册目前不开放选片');
+  if (!isGuest()) return setMark(p, favs.has(p.id) ? null : 'yes');
   const on = favs.has(p.id);
   try {
     if (on) { await api('DELETE', `/api/g/${gid}/favorites/${p.id}`); favs.delete(p.id); }
     else { await api('PUT', `/api/g/${gid}/favorites/${p.id}`, { note: '' }); favs.set(p.id, ''); }
   } catch (e) { return toast(e.message); }
-  renderTabs(); renderSelbar(); renderDownloads();
-  if (tab === 'favorites' && on && $('lb').classList.contains('hidden')) renderGrid();
-  else updateTile(p);
-  if (cur >= 0) updateLb();
+  marked(p);
 }
+async function setMark(p, mark) {
+  if (cur >= 0 && !await saveNote()) return toast('备注还没保存成功，请稍后再试');
+  let r; try { r = await api('PUT', `/api/g/${gid}/marks/${p.id}`, { mark }); } catch (e) { return toast(e.message); }
+  favs.delete(p.id); marks.delete(p.id);
+  if (mark === 'yes') favs.set(p.id, r.note || ''); else if (mark) marks.set(p.id, { photo_id: p.id, mark, note: r.note });
+  marked(p);
+}
+// 标记后更新画面；正在看大图或比较时不重排，免得照片突然跳走
+function marked(p) {
+  renderTabs(); renderSelbar();
+  const busy = cur >= 0 || cmp;
+  if (!busy && (tab === 'favorites' || filter !== 'all')) renderGrid();
+  else { updateTile(p); if (!busy) renderFilters(); }
+  if (cur >= 0) updateLb();
+  if (cmp) renderCmp();
+}
+const markBtns = (p) => [['yes', '确定'], ['maybe', '备选'], ['no', '排除']].map(([k, t]) => `<button data-m="${k}" class="${markOf(p) === k ? 'on' : ''}" aria-pressed="${markOf(p) === k}">${k === 'yes' ? '♡ ' : ''}${t}</button>`).join('');
+const bindMarks = (box, p) => box.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => setMark(p, markOf(p) === b.dataset.m ? null : b.dataset.m));
+
+// ---------- 并排比较 ----------
+let cmp = null;
+function openCmp(list, at, n, fixed) { cmp = { list, at, n, fixed }; $('cmp').classList.remove('hidden'); document.body.style.overflow = 'hidden'; renderCmp(); }
+function closeCmp() { cmp = null; $('cmp').classList.add('hidden'); if (cur < 0) document.body.style.overflow = ''; if (cur >= 0) updateLb(); else renderGrid(); }
+function renderCmp() {
+  const { list, at, n, fixed } = cmp, show = list.slice(at, at + n), tall = innerHeight > innerWidth;
+  // 看照片是横是直，挑能放最大的排法
+  const wide = show.filter((p) => p.width >= p.height).length > show.length / 2;
+  const cols = show.length === 1 ? 1 : show.length > 2 ? 2 : tall && wide ? 1 : 2;
+  $('cmpGrid').style.gridTemplate = `repeat(${Math.ceil(show.length / cols)}, minmax(0, 1fr)) / repeat(${cols}, minmax(0, 1fr))`;
+  $('cmpGrid').innerHTML = show.map((p, i) => `<figure data-i="${i}"><img src="${img(p, 'web')}" alt="${esc(p.filename)}"><div class="marks">${canMark(p) ? markBtns(p) : ''}</div></figure>`).join('');
+  $('cmpGrid').querySelectorAll('figure').forEach((f) => bindMarks(f, show[+f.dataset.i]));
+  $('cmpPos').textContent = `${at + 1}–${at + show.length} / ${list.length}`;
+  $('cmpN').textContent = n === 2 ? '看 4 张' : '看 2 张';
+  $('cmpN').classList.toggle('hidden', !!fixed || list.length < 3);
+  $('cmpPrev').disabled = at === 0; $('cmpNext').disabled = at + n >= list.length;
+  for (const b of ['cmpPrev', 'cmpNext']) $(b).style.visibility = fixed ? 'hidden' : '';
+}
+const cmpGo = (d) => { if (!cmp || cmp.fixed) return; const at = Math.max(0, cmp.at + d * cmp.n); if (at < cmp.list.length) { cmp.at = at; renderCmp(); } };
+$('cmpPrev').onclick = () => cmpGo(-1); $('cmpNext').onclick = () => cmpGo(1); $('cmpClose').onclick = closeCmp;
+$('cmpN').onclick = () => { cmp.n = cmp.n === 2 ? 4 : 2; renderCmp(); };
+$('lbCmp').onclick = async () => { if (!await saveNote()) return toast('备注还没保存成功，请稍后再试'); openCmp(view, Math.min(cur, Math.max(0, view.length - 2)), 2); };
+
 async function toggleRev(p) {
   if (revLocked()) return toast('微调需求已提交，如需修改请联系摄影师');
   const r = revs.get(p.id);
   try {
-    if (r && !r.done_at) { await api('DELETE', `/api/g/${gid}/revisions/${p.id}`); revs.delete(p.id); }
+    if (r && !r.done_at) {
+      const x = await api('DELETE', `/api/g/${gid}/revisions/${p.id}`); dropDraft('rev', p.id);
+      if (x.status) Object.assign(r, { status: x.status, done_at: 'x', note: '' }); else revs.delete(p.id);
+    }
     else {
       await api('PUT', `/api/g/${gid}/revisions/${p.id}`, { note: '', again: true });
-      revs.set(p.id, { photo_id: p.id, note: '', done_at: null });
+      revs.set(p.id, { photo_id: p.id, note: '', done_at: null, status: 'open' });
       if (cur < 0) toast('已标记需要微调，点开大图可以写下想改的地方');
     }
   } catch (e) { return toast(e.message); }
   renderSelbar(); renderNotice(); updateTile(p);
-  if (cur >= 0) { updateLb(); if (revs.has(p.id)) $('lbNote').focus(); }
+  if (cur >= 0) { updateLb(); if (revs.get(p.id)?.status === 'open') $('lbNote').focus(); }
 }
 function updateTile(p) {
   const i = view.indexOf(p); if (i < 0) return;
@@ -560,23 +738,25 @@ function updateTile(p) {
   const on = favs.has(p.id);
   t.classList.toggle('heart-on', on);
   t.querySelector('.hb')?.classList.toggle('heart-on', on);
-  t.querySelector('.note-dot')?.remove();
-  if (on && favs.get(p.id)) t.insertAdjacentHTML('beforeend', '<span class="note-dot">有备注</span>');
+  t.classList.toggle('out', markOf(p) === 'no' && filter !== 'no');
+  t.querySelector('.tags').innerHTML = tags(p);
   if (canRev(p)) {
     const rv = revs.get(p.id), revOn = !!rv && !rv.done_at;
     t.classList.toggle('rev-on', revOn);
     t.querySelector('.rb')?.classList.toggle('rev-on', revOn);
-    t.querySelector('.rev-tag')?.remove();
-    if (rv) t.insertAdjacentHTML('beforeend', `<span class="rev-tag ${rv.done_at ? 'done' : ''}">${rv.done_at ? '已更新 ✓' : '需要微调'}</span>`);
   }
 }
 
 // ---------- 灯箱 ----------
 function openLb(i) { cur = i; $('lb').classList.remove('hidden'); document.body.style.overflow = 'hidden'; updateLb(); }
-function closeLb() {
+async function closeLb() {
+  const last = view[cur];
   saveNote();
   cur = -1; $('lb').classList.add('hidden'); document.body.style.overflow = '';
-  if (tab === 'favorites') renderGrid();
+  if (tab === 'favorites' || filter !== 'all') renderGrid();
+  // 回到刚才看的那一张
+  const t = last && $('grid').querySelector(`.tile[data-i="${view.indexOf(last)}"]`), box = t?.getBoundingClientRect();
+  if (box && (box.bottom < 80 || box.top > innerHeight - 100)) t.scrollIntoView({ block: 'center' });
 }
 function updateLb() {
   const p = view[cur]; if (!p) return closeLb();
@@ -594,50 +774,120 @@ function updateLb() {
   $('lbHeart').classList.toggle('heart-on', favs.has(p.id));
   $('lbDl').classList.toggle('hidden', !canDl(p));
   $('lbDl').href = `/i/${gid}/${p.id}/full`; $('lbDl').title = dlTitle(p); $('lbDl').setAttribute('aria-label', dlTitle(p)); $('lbDl').setAttribute('download', '');
-  const note = $('lbNote');
-  if (canRev(p)) {
-    // 精修照片：备注 = 想微调的地方
-    note.classList.toggle('hidden', !revOn || (revLocked() && !rv.note));
-    note.disabled = revLocked();
-    note.value = revOn ? rv.note || '' : '';
-    note.placeholder = '想怎么微调？例如：脸再亮一点、手臂修细一点、背景的路人修掉……';
-    note.dataset.kind = 'rev';
-  } else {
-    note.classList.toggle('hidden', !(canHeart && favs.has(p.id)) || (!!G.submitted_at && !favs.get(p.id)));
-    note.disabled = !!G.submitted_at;
-    note.value = favs.get(p.id) || '';
-    note.placeholder = isGuest() ? '想说的话（可选），例如：这张笑得最自然' : '给摄影师的精修备注（可选），例如：帮我修一下手臂、换个天空……';
-    note.dataset.kind = 'fav';
+  $('lbCmp').classList.toggle('hidden', !canMark(p) || view.length < 2);
+  $('lbMarks').classList.toggle('hidden', !canMark(p));
+  $('lbMarks').innerHTML = canMark(p) ? markBtns(p) : ''; bindMarks($('lbMarks'), p);
+  const note = $('lbNote'), rev = canRev(p), kind = rev ? 'rev' : 'fav';
+  const saved = noteOf(kind, p.id), open = canWrite(kind, p.id);
+  note.classList.toggle('hidden', !open);
+  // 正在写的时候重画（例如自动保存完成），不要动客户打到一半的字
+  if (!(document.activeElement === note && note.dataset.pid === String(p.id) && note.dataset.kind === kind)) {
+    const draft = open ? readDraft(kind, p.id) : null;
+    note.value = draft ?? saved;
+    state(draft != null && draft !== saved ? '上次有一段没保存成功的内容，已经帮你留着' : '');
+    if (draft != null && draft !== saved) setTimeout(saveNote, 50);
   }
+  note.placeholder = rev ? '想怎么微调？例如：脸再亮一点、手臂修细一点、背景的路人修掉……' : isGuest() ? '想说的话（可选），例如：这张笑得最自然' : '给摄影师的精修备注（可选），例如：帮我修一下手臂、换个天空……';
+  note.dataset.kind = kind; note.dataset.pid = p.id;
+  renderChat(p);
   $('lbSug').textContent = (sugs.get(p.id) || []).map((x) => `${x.name}推荐${x.note ? '：' + x.note : ''}`).join('　');
-  note.dataset.pid = p.id;
   [view[cur - 1], view[cur + 1]].forEach((n) => { if (n) new Image().src = img(n, 'web'); });
 }
-async function saveNote() {
-  const note = $('lbNote'), pid = +note.dataset.pid;
-  if (note.dataset.kind === 'rev') {
-    const r = revs.get(pid);
-    if (!pid || !r || r.done_at || revLocked() || note.value === (r.note || '')) return;
-    try { await api('PUT', `/api/g/${gid}/revisions/${pid}`, { note: note.value }); r.note = note.value; }
-    catch (e) { toast(e.message); }
-    return;
-  }
-  if (!pid || !favs.has(pid) || G.submitted_at || note.value === (favs.get(pid) || '')) return;
-  try { await api('PUT', `/api/g/${gid}/favorites/${pid}`, { note: note.value }); favs.set(pid, note.value); updateTile(photos.find((p) => p.id === pid)); }
-  catch (e) { toast(e.message); }
+// 和摄影师的对话 + 对更新后成片的回应
+function renderChat(p) {
+  const list = msgs.get(p.id) || [], rv = canRev(p) ? revs.get(p.id) : null, act = $('lbAct');
+  const sent = canRev(p) ? revLocked() || rv?.done_at : G.submitted_at, pend = noteOf(canRev(p) ? 'rev' : 'fav', p.id);
+  $('lbChat').innerHTML = list.map((m) => (m.role === 'system' ? `<div style="color:var(--muted)">${esc(m.body)}<small>${esc(m.time)}</small></div>` : `<div><b>${m.role === 'admin' ? '摄影师' : '我'}</b><small>${esc(m.time)}</small><br>${esc(m.body)}</div>`)).join('')
+    || (sent && pend ? `<div><b>我</b><br>${esc(pend)}</div>` : '');
+  $('lbChat').scrollTop = 1e6;
+  act.innerHTML = '';
+  const add = (text, solid, fn) => { const b = Object.assign(document.createElement('button'), { className: 'btn small' + (solid ? ' solid' : ''), textContent: text, onclick: fn }); act.append(b); };
+  if (G.role === 'admin') return;
+  if (rv && (rv.status === 'updated' || rv.status === 'declined')) {
+    add(rv.status === 'updated' ? '满意 ✓' : '好的，就这样 ✓', true, async (e) => { e.target.disabled = true; try { await api('POST', `/api/g/${gid}/revisions/${p.id}/confirm`); toast('已确认，谢谢 ♡'); await sync(p); } catch (x) { e.target.disabled = false; toast(x.message); } });
+    add('还想再调', false, () => (revLocked() ? write('还想再调整', '还想改哪里？', (body) => api('POST', `/api/g/${gid}/revisions/${p.id}/again`, { body }), p) : toggleRev(p)));
+  } else if (list.some((m) => m.role === 'admin') && sent) add('回复摄影师', false, () => write('回复摄影师', '写下你的回复', (body) => api('POST', `/api/g/${gid}/messages`, { photo_id: p.id, body }), p));
 }
+function write(title, label, fn, p) {
+  ask(title, `<label for="askText">${label}</label><textarea id="askText" maxlength="1000"></textarea><button class="btn solid" id="askGo">送出</button>`);
+  $('askText').focus();
+  $('askGo').onclick = (e) => { const body = $('askText').value.trim(); if (!body) return $('askText').focus(); send(e.target, async () => { await fn(body); toast('已送出'); await sync(p); }); };
+}
+// 重新拿资料，但停在同一张照片
+async function sync(p) {
+  await load();
+  if (cur < 0) return;
+  const i = view.findIndex((x) => x.id === p.id);
+  if (i < 0) return closeLb();
+  cur = i; updateLb();
+}
+
+// ---------- 备注自动保存 ----------
+const noteOf = (kind, pid) => (kind === 'rev' ? revs.get(pid)?.note : favs.get(pid)) || '';
+const canWrite = (kind, pid) => (kind === 'rev' ? revs.get(pid)?.status === 'open' && !revLocked() : favs.has(pid) && !G.submitted_at && G.can.select);
+const draftKey = (kind, pid) => `draft:${gid}:${kind}:${pid}`;
+const readDraft = (kind, pid) => { try { return localStorage.getItem(draftKey(kind, pid)); } catch { return null; } };
+const keepDraft = (kind, pid, v) => { try { localStorage.setItem(draftKey(kind, pid), v); } catch {} };
+const dropDraft = (kind, pid) => { try { localStorage.removeItem(draftKey(kind, pid)); } catch {} };
+function state(text, bad) {
+  const el = $('lbState'); el.textContent = text; el.classList.toggle('bad', !!bad);
+  if (bad) { const b = Object.assign(document.createElement('button'), { textContent: '重试', onclick: saveNote }); el.append(b); }
+}
+let noteTimer = null, saving = Promise.resolve(true);
+// 一次只送一个请求，先写的先到；返回 false 表示没有保存成功
+function saveNote() {
+  clearTimeout(noteTimer);
+  const note = $('lbNote'), pid = +note.dataset.pid, { kind } = note.dataset, value = note.value;
+  if (note.classList.contains('hidden')) return saving;
+  return saving = saving.then(async () => {
+    if (!pid || !canWrite(kind, pid)) return true;
+    if (value === noteOf(kind, pid)) { if (readDraft(kind, pid) === value) dropDraft(kind, pid); return true; }
+    const here = () => +note.dataset.pid === pid && note.dataset.kind === kind && cur >= 0;
+    if (here()) state('保存中…');
+    try {
+      await api('PUT', `/api/g/${gid}/${kind === 'rev' ? 'revisions' : 'favorites'}/${pid}`, { note: value });
+      if (kind === 'rev') { if (revs.has(pid)) revs.get(pid).note = value; } else if (favs.has(pid)) favs.set(pid, value);
+      if (readDraft(kind, pid) === value) dropDraft(kind, pid);
+      if (here()) state(`已保存 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
+      updateTile(photos.find((p) => p.id === pid));
+      return true;
+    } catch (e) {
+      keepDraft(kind, pid, value);
+      if (here()) state('保存失败，内容已留在这台设备', true); else toast('有一条备注没保存成功，内容已留在这台设备');
+      return false;
+    }
+  });
+}
+// 提交前：之前没保存成功的备注再送一次
+async function flushDrafts() {
+  for (const [kind, map] of [['fav', favs], ['rev', revs]]) for (const pid of map.keys()) {
+    const v = readDraft(kind, pid);
+    if (v == null || !canWrite(kind, pid)) continue;
+    try { if (v !== noteOf(kind, pid)) await api('PUT', `/api/g/${gid}/${kind === 'rev' ? 'revisions' : 'favorites'}/${pid}`, { note: v }); } catch { return false; }
+    if (kind === 'rev') revs.get(pid).note = v; else favs.set(pid, v);
+    dropDraft(kind, pid);
+  }
+  return true;
+}
+$('lbNote').oninput = () => {
+  const n = $('lbNote'); keepDraft(n.dataset.kind, n.dataset.pid, n.value); state('正在输入…');
+  clearTimeout(noteTimer); noteTimer = setTimeout(saveNote, 1200);
+};
 $('lbNote').onblur = saveNote;
-const go = (d) => { saveNote(); if (view[cur + d]) { cur += d; updateLb(); } };
+const go = (d) => { saveNote(); if (view[cur + d]) { $('lbNote').blur(); cur += d; updateLb(); } };
 $('lbPrev').onclick = () => go(-1);
 $('lbNext').onclick = () => go(1);
 $('lbClose').onclick = closeLb;
 $('lbHeart').onclick = () => toggleFav(view[cur]);
 $('lbRev').onclick = async () => { await saveNote(); toggleRev(view[cur]); };
 document.addEventListener('keydown', (e) => {
-  if (cur < 0 || e.target.tagName === 'TEXTAREA' || $('dlDlg').open) return;
+  if ($('dlDlg').open || $('askDlg').open || e.target.tagName === 'TEXTAREA') return;
+  if (cmp) { if (e.key === 'Escape') closeCmp(); else if (e.key === 'ArrowLeft') cmpGo(-1); else if (e.key === 'ArrowRight') cmpGo(1); return; }
+  if (cur < 0) return;
   if (e.key === 'ArrowLeft') go(-1);
   else if (e.key === 'ArrowRight') go(1);
   else if (e.key === 'Escape') closeLb();
+  else if (e.key.toLowerCase() === 'c' && canMark(view[cur]) && view.length > 1) $('lbCmp').onclick();
   else if (e.key.toLowerCase() === 'f' && canPick(view[cur])) toggleFav(view[cur]);
   else if (e.key.toLowerCase() === 'f' && canRev(view[cur])) toggleRev(view[cur]);
 });
@@ -649,7 +899,16 @@ $('lbStage').addEventListener('touchend', (e) => {
   if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
 });
 new IntersectionObserver(([e]) => document.body.classList.toggle('at-hero', e.intersectionRatio > 0.5 && ['center', 'left', 'split'].includes(G?.cover_style || 'center')), { threshold: [0, 0.5, 1] }).observe($('hero'));
-let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => G && renderGrid(), 200); });
+// 宽度变了才重排：手机滑动时网址列收起只会改高度
+let rt, lastW = innerWidth; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (cmp) renderCmp(); if (G && innerWidth !== lastW) { lastW = innerWidth; renderGrid(); } }, 200); });
+// 长页面：显示看到第几张，点一下回到顶部
+let st; addEventListener('scroll', () => { if (st) return; st = setTimeout(() => {
+  st = null; const far = G && scrollY > topY() + innerHeight * 1.5 && view.length > 12;
+  $('topBtn').classList.toggle('hidden', !far); if (!far) return;
+  const t = document.elementFromPoint(innerWidth / 2 - 20, innerHeight / 2)?.closest?.('.tile');
+  if (t || !$('topBtn').textContent) $('topBtn').textContent = `↑ ${t ? +t.dataset.i + 1 : '–'} / ${view.length}`;
+}, 120); }, { passive: true });
+$('topBtn').onclick = () => scrollTo({ top: topY(), behavior: 'smooth' });
 
 load().then(() => {
   // 后台的「打包下载已选」按钮会带着 #download=favorites 打开这一页
