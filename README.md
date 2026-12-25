@@ -12,6 +12,9 @@ A self-hosted client gallery for photographers, built as a lightweight alternati
 - Full-screen cover, with justified, masonry or square grid layouts
 - Optional password per gallery
 - Tap ♡ to pick photos for retouching, with an optional pick limit and per-photo notes. Submitting the selection locks it.
+- Clients can also mark photos as maybe or no and compare 2 or 4 side by side. Every submission is kept as a separate round, and changes after submitting need the photographer to unlock.
+- Replacing a photo keeps the old version. Retouched photos are matched to their originals by filename, with manual correction.
+- The admin home page lists what needs attention. Deleted galleries stay in the trash for 30 days.
 - Photos grouped into folders (e.g. ceremony / outdoor / dinner), and folders can be hidden
 - Download a single original, or a ZIP of everything, the retouched set or the picks. Originals are served untouched.
 - On retouched photos, tap ✎ “needs adjustment” and describe the change, then submit. Re-uploading the same filename marks it “updated” for the client.
