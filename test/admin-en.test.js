@@ -24,11 +24,13 @@ test('服务器送给后台的每句话都有英文', () => {
   const out = [];
   const grab = (s) => { for (const m of s.matchAll(/'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)) out.push((m[1] ?? m[2].replace(/\$\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '7'))); };
   for (const m of admin.matchAll(/error: ([^\n]*)/g)) grab(m[1]);
+  for (const f of ['lib/account-routes.js', 'lib/accounts.js']) for (const m of read(f).matchAll(/(?:error: |notices\.add\(|\? )([^\n]*)/g)) grab(m[1]);
+  for (const m of admin.matchAll(/return ('[^\n]*)/g)) grab(m[1]);
   for (const m of read('lib/brand.js').matchAll(/error: ([^\n]*)/g)) grab(m[1]);
   for (const m of server.matchAll(/notices\.add\(([^\n]*)/g)) grab(m[1]);
   const flow = read('lib/workflow.js'); grab(flow.slice(flow.indexOf('const todos = '), flow.indexOf('return { selection_state')));
   // 只给客户看的，或拼起来的（完整的样子在下面补上）
-  const skip = ['链接无效或已经更换，请向摄影师要新的链接', '亲友链接只能查看和推荐照片，最终选择由主客户决定', '发送失败：', '7最多 7 字', '7：客户写了7', '7 张照片有新的7。', '7：客户7', '共 7 张${noted ? ', " : ''}。"];
+  const skip = ['这个链接已经停用，请联系摄影师', '这是示范相册，改动不会保存', '链接无效或已经更换，请向摄影师要新的链接', '亲友链接只能查看和推荐照片，最终选择由主客户决定', '发送失败：', '7最多 7 字', '7：客户写了7', '7 张照片有新的7。', '7：客户7', '共 7 张${noted ? ', " : ''}。"];
   out.push('发送失败：x', '欢迎文字最多 500 字', '拍摄故事最多 5000 字', '共 7 张。', '共 7 张，其中 2 张有备注。');
   for (const m of server.matchAll(/noteNotice\(req, '([^']+)'\)/g)) out.push(`G：客户写了${m[1]}`, `3 张照片有新的${m[1]}。`);
   for (const m of server.matchAll(/replyNotice\(req, '([^']+)'\)/g)) out.push(`G：客户${m[1]}`);

@@ -1,0 +1,67 @@
+/* 首页、注册、条款 */
+.site { --deep: #2b3a33; font-size: 16px; line-height: 1.7; }
+.site h1, .site h2 { font-family: var(--serif); font-weight: 500; line-height: 1.15; margin: 0; text-wrap: balance; }
+.site p { margin: 0; text-wrap: pretty; }
+.site:lang(zh) h2 { word-break: keep-all; overflow-wrap: anywhere; } /* 只在标点后换行，不拆开词 */
+.site main { min-height: 60vh; }
+.site .big { padding: 14px 28px; font-size: 14px; }
+.nav, .foot, .site section { max-width: 1200px; margin: 0 auto; padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; }
+.nav .logo { font-family: var(--serif); font-size: 26px; text-decoration: none; white-space: nowrap; }
+.nav nav { display: flex; align-items: center; gap: 22px; font-size: 14px; }
+.nav nav a:not(.btn), .foot a { text-decoration: none; padding: 10px 0; } .nav nav a:not(.btn):hover, .foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.nav .btn { padding: 10px 16px; }
+.site a:focus-visible, .site button:focus-visible, .site summary:focus-visible, .site input:focus-visible { outline: 2px solid var(--deep); outline-offset: 3px; }
+
+.hero { display: grid; grid-template-columns: 5fr 7fr; gap: 56px; align-items: center; padding-top: 32px; padding-bottom: 96px; }
+.hero h1 { font-size: clamp(40px, 5.2vw, 68px); }
+.hero .copy p { margin: 22px 0 32px; font-size: 18px; color: #5d574f; max-width: 30em; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.stage { position: relative; padding: 0 0 56px 0; }
+.shot { aspect-ratio: 4 / 3; overflow: hidden; margin-left: 12%; }
+.shot img, .shot i, .pgrid img, .pgrid i, .tp img, .tp i, .themes img, .themes i { width: 100%; height: 100%; object-fit: cover; display: block; }
+.phone { position: absolute; left: 0; bottom: 0; width: 232px; background: var(--surface); border-radius: 26px; padding: 14px 10px 10px; box-shadow: 0 18px 50px rgba(43, 58, 51, .22); }
+.ptop { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 8px 10px; font-size: 11px; color: #6f695f; } .ptop b { font-family: var(--serif); font-weight: 500; font-size: 19px; color: var(--ink); }
+.pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; } .pgrid div { position: relative; aspect-ratio: 1; overflow: hidden; }
+.ic { position: absolute; right: 7px; bottom: 7px; width: 20px; height: 20px; fill: rgba(0, 0, 0, .18); stroke: #fff; stroke-width: 1.6; } .ic.on { fill: var(--heart); }
+.pbar2 { display: flex; justify-content: space-between; align-items: center; background: var(--deep); color: #fff; margin-top: 8px; padding: 9px 12px; border-radius: 0 0 17px 17px; font-size: 11px; } .pbar2 em { font-style: normal; background: #fff; color: var(--ink); padding: 3px 10px; }
+.ph0 { background: linear-gradient(150deg, #d9cdb8, #8fa08c 55%, #41554a); } .ph1 { background: linear-gradient(160deg, #e6d6c6, #b88f78); } .ph2 { background: linear-gradient(200deg, #c4cfc7, #5f7a70); }
+.ph3 { background: linear-gradient(140deg, #efe3d0, #c7a983); } .ph4 { background: linear-gradient(170deg, #a9b7bd, #4a5a63); } .ph5 { background: linear-gradient(150deg, #e2c9bd, #9c6d63); }
+
+.flow { padding-top: 88px; padding-bottom: 88px; } .site main > .flow { max-width: none; background: var(--deep); color: #f3f1ec; }
+.flow h2, .flow ol { max-width: 1152px; margin-left: auto; margin-right: auto; }
+.flow h2, .row2 h2, .plan h2, .faq h2 { font-size: clamp(30px, 3.6vw, 44px); }
+.flow ol { list-style: none; counter-reset: s; padding: 0; margin-top: 48px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; }
+.flow li { counter-increment: s; border-top: 1px solid rgba(255, 255, 255, .35); padding-top: 18px; } .flow li::before { content: counter(s); font-family: var(--serif); font-size: 22px; color: #c9d3cc; }
+.flow h3 { font-size: 17px; font-weight: 500; margin: 6px 0 8px; } .flow li p { font-size: 15px; color: #d5dad5; }
+
+.row2 { display: grid; grid-template-columns: 5fr 6fr; gap: 72px; align-items: center; padding-top: 104px; } .row2.flip .text { order: 2; } .row2.flip { grid-template-columns: 6fr 5fr; }
+.row2 .text p { margin-top: 18px; color: #5d574f; font-size: 17px; max-width: 32em; }
+.talk { display: grid; grid-template-columns: 84px 1fr auto; gap: 18px; align-items: start; padding: 20px 0; border-bottom: 1px solid var(--line); font-size: 14px; } .talk:first-child { border-top: 1px solid var(--line); }
+.tp { aspect-ratio: 1; overflow: hidden; } .talk b { font-weight: 500; font-size: 13px; color: #6f695f; } .talk .a { color: #6f695f; } .talk .q { font-size: 15px; }
+.talk > span { font-size: 12px; background: #fdf0dd; color: #8a5a14; padding: 3px 10px; border-radius: 12px; white-space: nowrap; } .talk > span.ok { background: #e6f0e8; color: #2f6540; }
+.themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: end; } .th { padding: 10px 10px 18px; text-align: center; border: 1px solid var(--line); } .th > div { aspect-ratio: 3 / 4; overflow: hidden; margin-bottom: 14px; } .th b { font-weight: 400; font-size: 17px; line-height: 1.2; display: block; }
+.th.classic { background: #faf8f5; } .th.classic b { font-family: var(--serif); font-size: 20px; } .th.modern { background: #fff; } .th.modern b { font-family: var(--sans); font-size: 14px; } .th.editorial { background: #f4efe6; } .th.editorial b { font-family: Georgia, serif; }
+
+.plan { margin-top: 112px !important; padding-top: 48px; padding-bottom: 48px; display: flex; justify-content: space-between; align-items: center; gap: 40px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); } .site .plan { max-width: 1152px; padding-left: 0; padding-right: 0; }
+.plan p { margin-top: 12px; max-width: 38em; color: #5d574f; } .plan .left { color: #8a5a14; font-size: 14px; }
+.site .faq { max-width: 800px; padding-top: 96px; padding-bottom: 112px; } .faq h2 { margin-bottom: 24px; }
+.faq details { border-bottom: 1px solid var(--line); } .faq summary { cursor: pointer; padding: 18px 0; font-size: 17px; } .faq details p { padding: 0 0 20px; color: #5d574f; max-width: 40em; }
+
+.site .box { max-width: 460px; padding-top: 56px; padding-bottom: 96px; } .box h1 { font-size: 38px; margin-bottom: 26px; } .box p { margin-bottom: 18px; }
+.box .field input { font-size: 16px; padding: 12px; } .box .field label { font-size: 13px; color: #5d574f; } .box form .btn { width: 100%; padding: 14px; }
+.agree { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; margin-bottom: 18px; } .agree input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.err { color: #b3261e; font-size: 14px; } .err:empty { display: none; } .site .alt { margin-top: 20px; font-size: 14px; color: #5d574f; } .link { background: none; border: 0; padding: 0; text-decoration: underline; color: inherit; }
+.site .legal { max-width: 760px; padding-top: 48px; padding-bottom: 96px; } .legal h1 { font-size: 44px; margin-bottom: 20px; } .legal h2 { font-family: var(--sans); font-size: 17px; margin: 32px 0 8px; } .legal p { color: #48433c; }
+
+.foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; padding-top: 28px; padding-bottom: calc(28px + env(safe-area-inset-bottom)); font-size: 14px; color: #5d574f; border-top: 1px solid var(--line); } .foot nav { display: flex; flex-wrap: wrap; gap: 4px 22px; } .foot span { padding: 10px 0; }
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; gap: 40px; padding-bottom: 72px; } .flow ol { grid-template-columns: 1fr 1fr; }
+  .row2, .row2.flip { grid-template-columns: 1fr; gap: 32px; padding-top: 80px; } .row2.flip .text { order: 0; } .plan { flex-direction: column; align-items: flex-start; margin-left: 24px !important; margin-right: 24px !important; }
+}
+@media (max-width: 560px) {
+  .nav { padding-top: 12px; padding-bottom: 12px; } .nav nav { gap: 14px; } .nav .wide { display: none; } .nav .logo { font-size: 21px; } .p-home .nav .btn { display: none; }
+  .flow { padding-top: 64px; padding-bottom: 64px; } .flow ol { grid-template-columns: 1fr; gap: 24px; } .shot { margin-left: 18%; aspect-ratio: 4 / 5; } .phone { width: 200px; }
+  .talk { grid-template-columns: 64px 1fr; } .talk > span { grid-column: 2; justify-self: start; } .themes { gap: 8px; } .th { padding: 6px 6px 12px; } .th b, .th.classic b { font-size: 14px; }
+}

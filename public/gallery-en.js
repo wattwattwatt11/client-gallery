@@ -212,6 +212,7 @@ const EN = {
   '客户选片': 'Selected photos',
   '下载链接已过期，请回到相册重新下载': 'This download link has expired. Please go back to the gallery and download again',
   '照片有更新，请回到相册重新下载': 'The photos have been updated. Please go back to the gallery and download again',
+  '这是示范相册，改动不会保存': 'This is a sample gallery, so changes aren’t saved',
   '没有下载权限': 'You don’t have permission to download',
 };
 if (typeof module !== 'undefined') module.exports = EN;

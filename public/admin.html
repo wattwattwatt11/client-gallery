@@ -117,6 +117,7 @@
   .sortlist .thumb.ghost { opacity: .35; }
   .todo { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; background: none; border-width: 1px 0 0; width: 100%; text-align: left; font-size: 14px; }
   .todo:hover { background: var(--bg); } .todo b { font-weight: 500; }
+  .space { height: 4px; background: var(--line); margin: 10px 0 6px; width: min(260px, 100%); } .space i { display: block; height: 100%; background: var(--ink); } .space.full i { background: #b3261e; }
   .lbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 24px; }
   .lbar input, .lbar select, .inl { padding: 8px 12px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; }
   .lbar input { flex: 1; min-width: 160px; }
@@ -172,24 +173,26 @@
 
 <div id="login" class="hidden">
   <form id="loginForm">
-    <h1>Gallery Admin</h1>
-    <div class="field"><input type="password" id="loginPw" placeholder="管理员密码" autofocus required></div>
+    <h1 data-site>Gallery Admin</h1>
+    <div class="field"><input type="email" id="loginEmail" placeholder="邮箱" aria-label="邮箱" autocomplete="username" autofocus></div>
+    <div class="field"><input type="password" id="loginPw" placeholder="密码" aria-label="密码" autocomplete="current-password" required></div>
     <button class="btn solid" style="width:100%">登录</button>
-    <button type="button" class="btn ghost small" data-lang style="margin-top:14px">English</button>
-    <p class="muted" id="loginErr"></p>
+    <p class="muted" id="loginErr" role="alert"></p>
+    <button type="button" class="btn small hidden" id="loginResend">重新寄确认邮件</button>
+    <div class="row" style="justify-content:center;margin-top:14px"><a class="btn ghost small hidden" id="toSignup" href="/signup">注册账号</a><a class="btn ghost small hidden" id="toForgot" href="/forgot">忘记密码</a><button type="button" class="btn ghost small" data-lang>English</button></div>
   </form>
 </div>
 
 <div id="app" class="hidden">
   <header class="top"><div class="bar">
-    <h1 onclick="location.hash=''">Gallery Admin</h1>
-    <div class="row"><button class="btn ghost small" data-lang>English</button><button class="btn ghost small" id="brandCfg">品牌设置</button><button class="btn ghost small" id="notifCfg">通知设置</button><button class="btn ghost small" id="logout">退出</button></div>
+    <h1 id="home" data-site>Gallery Admin</h1>
+    <div class="row"><button class="btn ghost small" data-lang>English</button><button class="btn ghost small" id="brandCfg">品牌设置</button><button class="btn ghost small" id="notifCfg">通知设置</button><button class="btn ghost small" id="accCfg">我的账号</button><button class="btn ghost small hidden" id="toPlatform">平台管理</button><button class="btn ghost small" id="logout">退出</button></div>
   </div></header>
   <div class="wrap" id="view"></div>
 </div>
 
 <dialog id="pickDlg" class="wide">
-  <div class="row between" style="margin-bottom:16px"><h2>选择封面照片</h2><button class="btn ghost small" onclick="pickDlg.close()">关闭</button></div>
+  <div class="row between" style="margin-bottom:16px"><h2>选择封面照片</h2><button class="btn ghost small" data-close>关闭</button></div>
   <div class="thumbs" id="pickGrid"></div>
 </dialog>
 
@@ -230,7 +233,7 @@
 
 <dialog id="brandDlg" class="wide" style="width:min(860px, calc(100% - 32px));max-height:92vh">
   <form id="brandForm">
-    <div class="row between" style="margin-bottom:6px"><h2>品牌设置</h2><button type="button" class="btn ghost small" onclick="brandDlg.close()">关闭</button></div>
+    <div class="row between" style="margin-bottom:6px"><h2>品牌设置</h2><button type="button" class="btn ghost small" data-close>关闭</button></div>
     <p class="muted" style="margin-top:0">所有相册一起用。留空的项目不会显示给客户。</p>
     <h3 style="margin-top:22px">外观</h3>
     <div class="brandcols"><div>
@@ -268,13 +271,26 @@
   </form>
 </dialog>
 
+<dialog id="accDlg">
+  <form id="accForm">
+    <div class="row between" style="margin-bottom:6px"><h2>我的账号</h2><button type="button" class="btn ghost small" data-close>关闭</button></div>
+    <p class="muted" id="accInfo" style="margin-top:0"></p>
+    <div id="accSelf">
+      <h3 style="margin-top:22px">更改密码</h3>
+      <div class="field"><label for="accCur">目前的密码</label><input id="accCur" type="password" autocomplete="current-password"></div>
+      <div class="field"><label for="accNew">新密码（至少 8 位）</label><input id="accNew" type="password" minlength="8" maxlength="200" autocomplete="new-password"></div>
+      <div class="row between"><button type="button" class="btn small danger" id="accClose">注销账号</button><button class="btn solid">更改密码</button></div>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="cfgDlg">
   <form id="cfgForm">
     <h2 style="margin-bottom:12px">通知设置</h2>
     <p class="muted">客户提交选片、申请修改、写备注、提交或确认微调，精修全部交付，或下载连续失败时通知你。站内通知一直会有，邮件要另外设置。</p>
-    <div class="field"><label>收件邮箱（多个用逗号分开，留空 = 不寄邮件）</label><input id="cfgEmails" autocomplete="off"></div>
+    <div class="field"><label for="cfgEmails" id="cfgLabel">收件邮箱（多个用逗号分开，留空 = 不寄邮件）</label><input id="cfgEmails" autocomplete="off"></div>
     <p class="muted" id="cfgHint"></p>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" onclick="cfgDlg.close()">关闭</button><button type="button" class="btn" id="cfgTest">寄测试邮件</button><button class="btn solid">保存</button></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-close>关闭</button><button type="button" class="btn" id="cfgTest">寄测试邮件</button><button class="btn solid">保存</button></div>
   </form>
 </dialog>
 
@@ -291,29 +307,41 @@ async function api(method, url, body) {
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && !url.endsWith('/login')) { showLogin(); throw new Error('请先登录'); }
-  if (!r.ok) throw new Error(T(data.error) || '出错了');
+  if (!r.ok) throw Object.assign(new Error(T(data.error) || '出错了'), { code: data.code });
   return data;
 }
 const fmtSize = (b) => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : (b / 1e6).toFixed(1) + ' MB';
 const shareUrl = (token) => `${location.origin}/g/${token}`;
 let freshPw = null; // 刚设好的密码只在这个页面里留着，方便一起复制；刷新后就没有了
 
-function showLogin() { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); }
+let ME = {};
+const siteName = () => document.querySelectorAll('[data-site]').forEach((x) => x.textContent = ME.site_name || 'Gallery Admin');
+function showLogin() {
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+  fetch('/api/admin/me').then((r) => r.json()).then((d) => { ME = d; siteName(); $('toSignup').classList.toggle('hidden', !d.signup); $('toForgot').classList.toggle('hidden', !d.forgot); }).catch(() => {});
+}
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault();
-  try { await api('POST', '/api/admin/login', { password: $('loginPw').value }); $('login').classList.add('hidden'); start(); }
-  catch (err) { $('loginErr').textContent = err.message; }
+  $('loginResend').classList.add('hidden');
+  try { await api('POST', '/api/admin/login', { email: $('loginEmail').value, password: $('loginPw').value }); $('loginPw').value = ''; $('loginErr').textContent = ''; $('login').classList.add('hidden'); start(); }
+  catch (err) { $('loginErr').textContent = err.message; $('loginResend').classList.toggle('hidden', err.code !== 'unverified'); }
 };
+$('loginResend').onclick = async () => { try { await api('POST', '/api/account/resend', { email: $('loginEmail').value }); $('loginErr').textContent = '已经重新寄出，请看收件箱和垃圾邮件'; $('loginResend').classList.add('hidden'); } catch (e) { $('loginErr').textContent = e.message; } };
+document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => b.closest('dialog').close());
+$('home').onclick = () => location.hash = '';
 // 语言记在这台设备上，重新打开页面由服务器送出对应的版本
-document.querySelectorAll('[data-lang]').forEach((b) => b.onclick = () => {
-  document.cookie = `admin_lang=${document.documentElement.lang === 'en' ? 'zh' : 'en'};path=/;max-age=31536000;samesite=lax`;
+document.querySelectorAll('[data-lang]').forEach((b) => b.onclick = async () => {
+  const lang = document.documentElement.lang === 'en' ? 'zh' : 'en';
+  document.cookie = `admin_lang=${lang};path=/;max-age=31536000;samesite=lax`;
+  if (ME.admin) await api('PUT', '/api/admin/account', { lang }).catch(() => {}); // 通知邮件也用同一种语言
   location.reload();
 });
 $('logout').onclick = async () => { await api('POST', '/api/admin/logout'); showLogin(); };
 
 async function start() {
-  const { admin } = await api('GET', '/api/admin/me');
-  if (!admin) return showLogin();
+  ME = await api('GET', '/api/admin/me');
+  if (!ME.admin) return showLogin();
+  siteName(); $('toPlatform').classList.toggle('hidden', !ME.platform);
   $('app').classList.remove('hidden');
   route();
 }
@@ -322,6 +350,7 @@ function route() {
   selected.clear(); curFolder = 'all';
   const [id, part, pid] = location.hash.slice(1).split('/');
   if (!id) return renderList();
+  if (id === 'platform') return renderPlatform();
   favFilter = part === 'note' ? 'new' : 'all'; revFilter = part === 'tweak' ? 'todo' : 'all';
   if (part === 'unlinked') setTab = 'retouched';
   renderGallery(id, part).then(() => { if (part === 'photo' && D?.photos.some((p) => p.id === +pid)) openPhoto(+pid); });
@@ -338,13 +367,15 @@ const STATUS = {
 };
 const SORTS = { created: ['最近建立', (g) => g.created_at], shoot: ['拍摄日期', (g) => g.event_date || ''], active: ['客户最后活动', (g) => g.last_activity || ''] };
 const local = (t) => (t ? new Date(t.replace(' ', 'T') + 'Z').toLocaleString('zh-CN', { timeZone: 'Asia/Kuala_Lumpur', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+const spaceBar = (used, quota) => `<div class="space ${used > quota * .9 ? 'full' : ''}" title="回收站和历史版本也算在内"><i style="width:${Math.min(100, used / quota * 100)}%"></i></div><div class="muted">已用 ${fmtSize(used)}，共 ${fmtSize(quota)}</div>`;
 async function renderList() {
-  const all = await api('GET', '/api/admin/galleries');
+  const [all, now] = await Promise.all([api('GET', '/api/admin/galleries'), api('GET', '/api/admin/me')]);
+  ME = now;
   if (location.hash.slice(1)) return;
   const box = { live: all.filter((g) => !g.deleted_at && !g.archived_at), arch: all.filter((g) => !g.deleted_at && g.archived_at), trash: all.filter((g) => g.deleted_at) };
   const todos = all.filter((g) => !g.deleted_at).flatMap((g) => g.todos.map((t) => ({ ...t, g }))).sort((a, b) => TODO_ORDER.indexOf(a.type) - TODO_ORDER.indexOf(b.type));
   $('view').innerHTML = `
-    <div class="row between"><div><h2>我的相册</h2><div class="muted">${box.live.length} 个相册</div></div>
+    <div class="row between"><div><h2>我的相册</h2><div class="muted">${box.live.length} 个相册</div>${ME.quota ? spaceBar(ME.used, ME.quota) : ''}</div>
       <button class="btn solid" id="newBtn">＋ 新建相册</button></div>
     <div class="panel" id="todos" style="margin-top:24px"><h3 style="margin-bottom:${todos.length ? 14 : 0}px">待处理 ${todos.length || ''}</h3>
       ${todos.map((t) => `<button class="todo" data-go="${t.g.id}/${PART[t.type]}"><span><b>${esc(t.g.title)}</b> · ${esc(T(t.text))}</span><span class="muted">${t.type === 'change' && t.g.change_request_note ? '「' + esc(t.g.change_request_note.slice(0, 30)) + '」' : '去处理 →'}</span></button>`).join('') || '<p class="muted" style="margin:10px 0 0">目前没有要处理的事。</p>'}</div>
@@ -460,6 +491,7 @@ $('brandForm').onsubmit = async (e) => {
 $('notifCfg').onclick = async () => {
   const c = await api('GET', '/api/admin/settings');
   $('cfgEmails').value = c.notify_emails;
+  $('cfgLabel').textContent = c.own_email ? '收件邮箱（只能是你注册的邮箱，留空 = 不寄邮件）' : '收件邮箱（多个用逗号分开，留空 = 不寄邮件）';
   $('cfgHint').textContent = c.smtp_ready ? '' : '服务器还没有设置发信邮箱，所以现在只有站内通知。做法写在 README 的「邮件通知」。';
   $('cfgTest').disabled = !c.smtp_ready;
   $('cfgDlg').showModal();
@@ -473,6 +505,53 @@ $('newDlg').addEventListener('close', async () => {
   try { const { id } = await api('POST', '/api/admin/galleries', body); if (body.password) freshPw = { id, pw: body.password }; location.hash = id; }
   catch (e) { toast(e.message); }
 });
+
+// ---------- 我的账号 ----------
+$('accCfg').onclick = async () => {
+  ME = await api('GET', '/api/admin/me'); $('accForm').reset();
+  $('accSelf').classList.toggle('hidden', ME.platform);
+  $('accInfo').innerHTML = ME.platform ? '你是站长，密码要在服务器上更改。' : `${esc(ME.email)}${ME.quota ? spaceBar(ME.used, ME.quota) : ''}`;
+  $('accDlg').showModal();
+};
+$('accForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!$('accNew').value) return $('accNew').focus();
+  try { await api('PUT', '/api/admin/account', { current: $('accCur').value, password: $('accNew').value }); toast('密码已更改，其他设备都登出了'); $('accDlg').close(); } catch (err) { alert(err.message); }
+};
+$('accClose').onclick = async () => {
+  if (!$('accCur').value) { alert('请先在上面输入目前的密码'); return $('accCur').focus(); }
+  if (!confirm('注销账号？\n客户的链接会马上打不开，30 天后所有相册和照片会永久删除。30 天内可以联系我们恢复。')) return;
+  try { await api('POST', '/api/admin/account/close', { password: $('accCur').value }); $('accDlg').close(); location.hash = ''; showLogin(); } catch (err) { alert(err.message); }
+};
+
+// ---------- 平台管理（只有站长看得到）----------
+$('toPlatform').onclick = () => location.hash = 'platform';
+const ACC = { pending: ['等验证邮箱', ''], active: ['使用中', 'ok'], suspended: ['已停用', 'warn'], closed: ['已注销，30 天后清除', ''] };
+async function renderPlatform() {
+  let p; try { p = await api('GET', '/api/platform'); } catch (e) { toast(e.message); return location.hash = ''; }
+  const list = p.accounts, promised = list.reduce((a, x) => a + x.quota_bytes, 0);
+  const inp = (name, label, value, more = '') => `<div class="field"><label for="p_${name}">${label}</label><input id="p_${name}" name="${name}" value="${esc(value)}" ${more}></div>`;
+  $('view').innerHTML = `<div class="row between"><div><a href="#" class="muted" style="text-decoration:none">← 全部相册</a><h2>平台管理</h2></div><a class="btn" href="/home" target="_blank">预览首页 ↗</a></div>
+    <div class="panel" style="margin-top:24px"><h3>注册</h3>
+      <div class="row between"><span>${p.open ? '<span class="badge ok">开放中</span> 新的摄影师可以自己注册' : p.signup ? '<span class="badge warn">名额已满</span> 首页暂时收起来了' : '<span class="badge">没有开放</span> 首页也还没公开，只有你看得到'}</span>
+        <button class="btn ${p.signup ? '' : 'solid'}" id="pOpen">${p.signup ? '关闭注册' : '开放注册'}</button></div>
+      ${p.smtp_ready ? '' : '<p class="muted" style="margin-bottom:0">服务器还没有设置发信邮箱，注册的人收不到确认邮件，所以还不能开放。</p>'}</div>
+    <form class="panel" id="pForm"><h3>平台设定</h3><div class="grid2">
+      ${inp('site_name', '平台名称', p.site_name, 'maxlength="40" required')}${inp('site_email', '联系邮箱（写在条款、隐私政策和邮件里）', p.site_email, 'type="email"')}
+      ${inp('max_accounts', '最多几位摄影师', p.max_accounts, 'type="number" min="1"')}${inp('quota_gb', '新账号的空间（GB）', p.quota_gb, 'type="number" min="0.1" step="0.1"')}
+      ${inp('demo', '示范相册的主客户链接（首页会用里面的照片）', p.demo)}${inp('owner_email', '你自己的登录邮箱（留空就只用密码登录）', p.owner_email, 'type="email"')}</div>
+      <p class="muted">示范相册的照片会公开给所有人看，请先取得客户同意。</p>
+      <button class="btn solid">保存设定</button></form>
+    <div class="panel"><h3>摄影师 ${list.length}</h3>
+      <p class="muted">服务器还剩 ${fmtSize(p.free)}，已经答应给摄影师 ${fmtSize(promised)}。你只看得到用量，看不到他们的相册。</p>
+      ${list.length ? `<table><thead><tr><th>名称</th><th>状态</th><th>用量</th><th class="hide-sm">最近登录</th><th></th></tr></thead><tbody>${list.map((a) => `<tr><td><b style="font-weight:500">${esc(a.name)}</b><br><span class="muted">${esc(a.email)}</span></td><td><span class="badge ${ACC[a.status][1]}">${ACC[a.status][0]}</span></td><td>${fmtSize(a.used)} / ${fmtSize(a.quota_bytes)}<br><span class="muted">${a.galleries} 个相册</span></td><td class="hide-sm muted">${a.last_login_at ? local(a.last_login_at) : '—'}</td>
+        <td><div class="rowops"><button class="btn small ghost" data-quota="${a.id}">改空间</button>${a.status === 'active' ? `<button class="btn small ghost" data-acc="suspended" data-id="${a.id}">停用</button>` : a.status !== 'pending' ? `<button class="btn small" data-acc="active" data-id="${a.id}">恢复账号</button>` : ''}</div></td></tr>`).join('')}</tbody></table>` : '<p class="muted">还没有人注册。</p>'}</div>`;
+  const run = async (m, u, b, msg) => { try { await api(m, u, b); toast(msg); ME = await api('GET', '/api/admin/me'); siteName(); renderPlatform(); } catch (e) { alert(e.message); } };
+  $('pForm').onsubmit = (e) => { e.preventDefault(); run('PUT', '/api/platform', Object.fromEntries(new FormData(e.target)), '已保存'); };
+  $('pOpen').onclick = () => { if (p.signup || confirm('开放注册？首页会马上公开，任何人都可以注册。')) run('PUT', '/api/platform', { signup: !p.signup }, p.signup ? '注册已关闭' : '注册已开放'); };
+  $('view').querySelectorAll('[data-quota]').forEach((b) => b.onclick = () => { const a = list.find((x) => x.id === +b.dataset.quota), n = prompt(`给「${a.name}」多少 GB？`, a.quota_bytes / 1e9); if (n !== null) run('PATCH', '/api/platform/accounts/' + a.id, { quota_gb: +n }, '已更新'); });
+  $('view').querySelectorAll('[data-acc]').forEach((b) => b.onclick = () => { const a = list.find((x) => x.id === +b.dataset.id); if (b.dataset.acc === 'active' || confirm(`停用「${a.name}」？对方会马上登出，客户的链接也会打不开。照片会保留。`)) run('PATCH', '/api/platform/accounts/' + a.id, { status: b.dataset.acc }, '已更新'); });
+}
 
 // ---------- 相册详情 ----------
 let D, setTab = 'original', favFilter = 'all', revFilter = 'all';

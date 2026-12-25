@@ -261,7 +261,7 @@
     <div class="inner">
       <h1 id="title"></h1>
       <p class="sub" id="subtitle"></p>
-      <button class="btn" onclick="($('intro').classList.contains('hidden') ? document.querySelector('nav') : $('intro')).scrollIntoView({behavior:'smooth'})">查看相册</button>
+      <button class="btn" id="enter">查看相册</button>
     </div>
   </header>
   <section id="intro" class="hidden"></section>
@@ -449,6 +449,9 @@ const proofOn = () => !!G.offer_retouch;
 const isGuest = () => G.role === 'guest';
 const canPick = (p) => p.set_name === 'original' && G.can.select;
 const canDl = (p) => G.can[p.set_name];
+// 网页只允许执行自己的脚本，所以事件都写在这里，不写在标签上
+document.addEventListener('load', (e) => { if (e.target.matches?.('.tile img')) e.target.classList.add('loaded'); }, true);
+$('enter').onclick = () => ($('intro').classList.contains('hidden') ? document.querySelector('nav') : $('intro')).scrollIntoView({ behavior: 'smooth' });
 const dlTitle = (p) => L(p.set_name === 'retouched' ? '下载精修成片' : '下载原片（调色后）');
 // 精修微调：客户对精修照片标「需要微调」
 const canRev = (p) => p.set_name === 'retouched' && proofOn() && !isGuest();
@@ -622,12 +625,12 @@ function renderGrid() {
     const shown = style === 'justified' ? `${Math.round(r * H)}px` : `${Math.ceil(100 / cols)}vw`;
     return `<div class="tile ${on ? 'heart-on' : ''} ${revOn ? 'rev-on' : ''} ${markOf(p) === 'no' && filter !== 'no' ? 'out' : ''}" data-i="${i}" ${box}>
       <i style="display:block;padding-bottom:${pad}%"></i>
-      <img loading="lazy" src="${img(p, 'thumb')}" srcset="${img(p, 'thumb')} ${tw}w, ${img(p, 'web')} ${ww}w" sizes="${shown}" alt="${esc(p.filename)}" onload="this.classList.add('loaded')">
+      <img loading="lazy" src="${img(p, 'thumb')}" srcset="${img(p, 'thumb')} ${tw}w, ${img(p, 'web')} ${ww}w" sizes="${shown}" alt="${esc(p.filename)}">
       <div class="overlay"></div>
       <span class="tags">${tags(p)}</span>
       ${pn >= 0 ? `<span class="pickn">${pn + 1}</span>` : ''}
       <div class="acts">
-        ${canDl(p) ? `<a class="dl" href="/i/${gid}/${p.id}/full" download title="${dlTitle(p)}" aria-label="${dlTitle(p)}" onclick="event.stopPropagation()"><svg class="icon"><use href="#i-download"/></svg></a>` : ''}
+        ${canDl(p) ? `<a class="dl" href="/i/${gid}/${p.id}/full" download title="${dlTitle(p)}" aria-label="${dlTitle(p)}"><svg class="icon"><use href="#i-download"/></svg></a>` : ''}
         ${canRev(p) ? `<button class="rb ${revOn ? 'rev-on' : ''}" title="${L('需要微调')}" aria-label="${L('需要微调')}"><svg class="icon"><use href="#i-pen"/></svg></button>` : ''}
         ${canHeart ? `<button class="hb ${on ? 'heart-on' : ''}" title="${L('选这张')}" aria-label="${L('选这张')}" aria-pressed="${on}"><svg class="icon heart"><use href="#i-heart"/></svg></button>` : ''}
       </div>
@@ -659,6 +662,8 @@ function renderGrid() {
       renderFilters();
       grid.querySelectorAll('.tile').forEach((x) => { x.querySelector('.pickn')?.remove(); const n = picking.indexOf(view[+x.dataset.i].id); if (n >= 0) x.insertAdjacentHTML('beforeend', `<span class="pickn">${n + 1}</span>`); });
     };
+    const dl = t.querySelector('.dl');
+    if (dl) dl.onclick = (e) => e.stopPropagation();
     const hb = t.querySelector('.hb');
     if (hb) hb.onclick = (e) => { e.stopPropagation(); toggleFav(view[i]); };
     const rb = t.querySelector('.rb');

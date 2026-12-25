@@ -72,3 +72,21 @@ test('v2.0.0 升级到新版：待办、版本、快照补齐；退回 v2.0.0 �
     await s.stop();
   } finally { fs.rmSync(old, { recursive: true, force: true }); }
 });
+
+test('v4.1.0 升级到多账号：相册都归站长、品牌通知照旧；退回 v4.1.0 仍打得开', async (t) => {
+  const old = path.join(ROOT, `.v41-test-${process.pid}`); fs.mkdirSync(old);
+  try {
+    try { execFileSync('sh', ['-c', 'git archive v4.1.0 server.js lib public | tar x -C "$0"', old], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] }); if (!fs.existsSync(old + '/server.js')) throw 0; } catch { return t.skip('没有 v4.1.0 标签'); }
+    const script = path.join(old, 'server.js');
+    let s = await start({ script }); const dir = s.dir;
+    const id = (await s.admin.post('/api/admin/galleries', { title: 'Old' })).json.id, tok = (await s.admin.get('/api/admin/galleries/' + id)).json.actors[0].token;
+    const p = await addPhoto(s, id, 'a.jpg'); await s.client().put(`/api/g/${tok}/favorites/${p}`, { note: '旧备注' });
+    await s.admin.put('/api/admin/brand', { name: 'Studio Old' }); await s.admin.put('/api/admin/settings', { notify_emails: 'a@b.co, c@d.co' }); await s.stop();
+    s = await start({ dir }); await s.stop(); s = await start({ dir });
+    assert.equal((await s.admin.get('/api/admin/galleries')).json.length, 1); assert.equal((await s.admin.get('/api/admin/brand')).json.name, 'Studio Old'); assert.equal((await s.admin.get('/api/admin/settings')).json.notify_emails, 'a@b.co, c@d.co');
+    assert.equal((await s.client().get('/api/g/' + tok)).json.favorites[0].note, '旧备注'); assert.equal((await s.client().get('/')).headers.get('location'), '/admin');
+    const id2 = (await s.admin.post('/api/admin/galleries', { title: 'New' })).json.id; await s.stop();
+    s = await start({ dir, script }); assert.equal((await s.admin.get('/api/admin/galleries')).json.length, 2); await s.admin.post('/api/admin/galleries', { title: 'Made in old' }); await s.stop();
+    s = await start({ dir }); assert.equal((await s.admin.get('/api/admin/galleries')).json.length, 3); assert.equal((await s.admin.get('/api/admin/galleries/' + id2)).status, 200); await s.stop();
+  } finally { fs.rmSync(old, { recursive: true, force: true }); }
+});

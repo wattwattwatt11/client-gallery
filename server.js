@@ -14,6 +14,7 @@ const notify = require('./lib/notify');
 const versions = require('./lib/versions');
 const workflow = require('./lib/workflow');
 const branding = require('./lib/brand');
+const accounts = require('./lib/accounts');
 const EN = require('./public/gallery-en.js');
 const adminEn = require('./lib/admin-en.js');
 
@@ -182,11 +183,11 @@ function track(req, res, gid, type, photoId = null, detail = '') {
       .run(gid, vid, type, photoId, String(detail).slice(0, 100), device);
   } catch (e) { console.error('统计失败', e.message); }
 }
-// 统计汇总：gid 为空 = 整个网站
-function statsFor(gid, days) {
+// 统计汇总：gid 为空 = 这个摄影师的全部相册
+function statsFor(gid, days, aid) {
   const since = `-${days - 1} days`;
-  const where = `created_at >= datetime(date('now', '${TZ}', ?), '-8 hours')` + (gid ? ' AND gallery_id = ?' : '');
-  const args = gid ? [since, gid] : [since];
+  const where = `created_at >= datetime(date('now', '${TZ}', ?), '-8 hours')` + (gid ? ' AND gallery_id = ?' : ' AND gallery_id IN (SELECT id FROM galleries WHERE account_id = ?)');
+  const args = [since, gid || aid];
   const totals = q(`SELECT
       SUM(type = 'visit') AS visits, COUNT(DISTINCT visitor) AS visitors,
       SUM(type = 'view') AS views, SUM(type = 'download') AS downloads, SUM(type = 'zip') AS zips,
@@ -228,6 +229,7 @@ notify.migrate(db);
 versions.migrate(db);
 const firstWorkflow = workflow.migrate(db);
 branding.migrate(db);
+accounts.migrate(db);
 
 // 图片网址带上版本号：同名照片替换后浏览器会重新下载，不会显示旧图
 const ver = (p) => String(p.stored || '').slice(0, 8);
@@ -281,8 +283,13 @@ function checkDelivered(gid, notifyMe = true) {
   if (notifyMe) notices.add(gid, 'delivered', `delivered:${gid}:${crypto.randomUUID()}`, `${g.title}：精修已全部交付`, `客户选的 ${n} 张都有成片了，可以通知客户来看。`);
 }
 
-const notices = notify.create({ q, env: process.env });
-const brand = branding.create({ setting: notices.setting, setSetting: notices.setSetting, dir: path.join(DATA_DIR, 'brand') });
+const accountOf = (gid) => q('SELECT * FROM accounts WHERE id = COALESCE((SELECT account_id FROM galleries WHERE id = ?), 1)').get(gid);
+const notices = notify.create({ q, env: process.env, accountOf, toEnglish: adminEn.T });
+const people = accounts.create({ q, setting: notices.setting, setSetting: notices.setSetting, adminPassword: ADMIN_PASSWORD, key: SECRET });
+const { OWNER } = accounts;
+// 站长沿用原来的位置，退回旧版本也看得到
+const brandOf = (aid) => branding.create({ setting: notices.setting, setSetting: notices.setSetting,
+  ...(aid === OWNER ? { dir: path.join(DATA_DIR, 'brand') } : { key: `brand:${aid}`, dir: path.join(DATA_DIR, 'brand', String(aid)), url: `/brand/${aid}/` }) });
 // 客户连续修改备注时，每 10 分钟合并成一条
 function noteNotice(req, what) {
   const g = req.gallery;
@@ -295,6 +302,8 @@ function noteNotice(req, what) {
 
 const app = express();
 app.set('trust proxy', 'loopback');
+app.disable('x-powered-by');
+app.use((req, res, next) => { res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' }); next(); });
 app.use(express.json());
 app.use(cookieParser(SECRET));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
@@ -303,13 +312,19 @@ app.get('/vendor/Sortable.min.js', (req, res) => res.sendFile(require.resolve('s
 const cookieOpts = { signed: true, httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 90 };
 
 // ---------- 权限 ----------
-const isAdmin = (req) => req.signedCookies.adm === 'ok';
+// 目前登录的摄影师；没登录是 null
+const me = (req) => (req.account !== undefined ? req.account : (req.account = people.session(req.cookies.sid)));
+const owns = (req, g) => !!g && me(req)?.id === g.account_id;
+// 「这个相册的摄影师」：登录了别的账号，看这个相册时就只是普通访客
+const isAdmin = (req) => owns(req, req.gallery);
 function requireAdmin(req, res, next) {
-  if (!isAdmin(req)) return res.status(401).json({ error: '请先登录' });
+  if (!me(req)) return res.status(401).json({ error: '请先登录' });
   next();
 }
+// 别人的相册一律当作不存在
+const myGallery = (req, gid) => q('SELECT * FROM galleries WHERE id = ? AND account_id = ?').get(String(gid ?? ''), req.account.id);
 function loadGallery(req, res, next) {
-  const g = q('SELECT * FROM galleries WHERE id = ?').get(req.params.gid);
+  const g = myGallery(req, req.params.gid);
   if (!g) return res.status(404).json({ error: '相册不存在' });
   if (g.deleted_at) return res.status(410).json({ error: '相册在回收站里，请先恢复' });
   req.gallery = g;
@@ -318,21 +333,25 @@ function loadGallery(req, res, next) {
 // 客户端：网址里的 :gid 其实是链接 token。先认出是谁（主客户 / 亲友），再检查链接还能不能用
 const ADMIN_ACTOR = { id: null, role: 'admin', name: '摄影师' };
 function resolveLink(req) {
-  const admin = isAdmin(req);
   const actor = q('SELECT * FROM gallery_actors WHERE token = ? AND revoked_at IS NULL').get(req.params.gid);
-  const g = q('SELECT * FROM galleries WHERE id = ?').get(actor ? actor.gallery_id : admin ? req.params.gid : '');
+  const g = actor ? q('SELECT * FROM galleries WHERE id = ?').get(actor.gallery_id) : me(req) ? myGallery(req, req.params.gid) : null;
+  const admin = owns(req, g);
   if (!g || g.deleted_at) return { problem: { status: 404, error: 'notfound', message: '链接无效或已经更换，请向摄影师要新的链接' } };
   if (admin) return { g, actor: ADMIN_ACTOR };
+  // 摄影师的账号停用或注销后，客户的链接也跟着停
+  if (people.byId(g.account_id)?.status !== 'active') return { g, problem: { status: 410, error: 'revoked', message: '这个链接已经停用，请联系摄影师' } };
   return { g, actor, problem: access.linkProblem(g) };
 }
 function loadClient(req, res, next) {
   const { g, actor, problem } = resolveLink(req);
   // 链接停用或过期时，让客户看得到怎么联系摄影师
-  if (problem) return res.status(problem.status).json({ error: problem.message, code: problem.error, ...(g && actor ? { lang: g.lang, look: brand.look(g), brand: brand.view(g) } : {}) });
+  if (problem) return res.status(problem.status).json({ error: problem.message, code: problem.error, ...(g && actor ? { lang: g.lang, look: brandOf(g.account_id).look(g), brand: brandOf(g.account_id).view(g) } : {}) });
   req.gallery = g; req.actor = actor;
+  // 首页的示范相册谁都能点进来玩，但不能改到里面的东西
+  if (req.method !== 'GET' && !isAdmin(req) && !/\/(auth|view\/[^/]+|downloads)$/.test(req.path) && req.params.gid === people.platform().demo) return res.status(403).json({ error: '这是示范相册，改动不会保存' });
   next();
 }
-const hasAccess = (req, g) => isAdmin(req) || !g.password_hash || req.signedCookies['g_' + g.id] === passFor(g);
+const hasAccess = (req, g) => owns(req, g) || !g.password_hash || req.signedCookies['g_' + g.id] === passFor(g);
 function requireAccess(req, res, next) {
   if (!hasAccess(req, req.gallery)) return res.status(403).json({ error: 'password' });
   next();
@@ -363,27 +382,22 @@ function audit(req, gid, action, { photo = null, before = null, after = null } =
 // ---------- 页面 ----------
 // Cloudflare 会让浏览器缓存 CSS 4 小时；给 CSS 和英文字典加上内容指纹，更新后客户立即拿到新样式
 const stamp = (html, name) => html.replace(`"/${name}"`, `"/${name}?v=${crypto.createHash('md5').update(fs.readFileSync(path.join(__dirname, 'public', name))).digest('hex').slice(0, 8)}"`);
+// 只有页面自己的脚本能执行：就算哪里漏了过滤，别人塞进来的代码也跑不起来
+const csp = (html) => "script-src 'self'" + [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => ` 'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join('') + "; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'";
 const page = (name, toEnglish) => {
   const html = ['style.css', 'gallery-en.js'].reduce(stamp, fs.readFileSync(path.join(__dirname, 'public', name), 'utf8'));
   const english = toEnglish && toEnglish(html);
-  return (req, res) => res.set({ 'Cache-Control': 'no-cache', Vary: 'Cookie' }).type('html').send(english && req.cookies.admin_lang === 'en' ? english : html);
+  const rules = csp(html), rulesEn = english && csp(english);
+  return (req, res) => {
+    const en = english && req.cookies.admin_lang === 'en';
+    res.set({ 'Cache-Control': 'no-cache', Vary: 'Cookie', 'Content-Security-Policy': en ? rulesEn : rules }).type('html').send(en ? english : html);
+  };
 };
-app.get('/', (req, res) => res.redirect('/admin'));
 app.get('/admin', page('admin.html', adminEn.page));
 app.get('/g/:gid', page('gallery.html'));
 
 // ---------- 管理员 ----------
-app.post('/api/admin/login', async (req, res) => {
-  const t = limits.begin(req, 'admin');
-  if (t.blocked) return res.status(429).json({ error: '输错太多次，请 15 分钟后再试' });
-  const ok = typeof req.body.password === 'string' &&
-    crypto.timingSafeEqual(crypto.createHash('sha256').update(req.body.password).digest(), crypto.createHash('sha256').update(ADMIN_PASSWORD).digest());
-  if (!ok) { await t.fail(); return res.status(401).json({ error: '密码错误' }); }
-  t.ok();
-  res.cookie('adm', 'ok', cookieOpts).json({ ok: true });
-});
-app.post('/api/admin/logout', (req, res) => res.clearCookie('adm').json({ ok: true }));
-app.get('/api/admin/me', (req, res) => res.json({ admin: isAdmin(req) }));
+require('./lib/account-routes')({ app, q, people, notices, limits, requireAdmin, me, DATA_DIR });
 
 app.get('/api/admin/galleries', requireAdmin, (req, res) => {
   const rows = q(`
@@ -391,12 +405,12 @@ app.get('/api/admin/galleries', requireAdmin, (req, res) => {
       (SELECT COUNT(*) FROM photos p WHERE p.gallery_id = g.id AND p.set_name = 'original') AS original_count,
       (SELECT COUNT(*) FROM photos p WHERE p.gallery_id = g.id AND p.set_name = 'retouched') AS retouched_count,
       COALESCE(g.cover_photo_id, (SELECT id FROM photos p WHERE p.gallery_id = g.id ORDER BY id LIMIT 1)) AS cover_id
-    FROM galleries g ORDER BY g.created_at DESC, g.rowid DESC`).all();
+    FROM galleries g WHERE g.account_id = ? ORDER BY g.created_at DESC, g.rowid DESC`).all(req.account.id);
   res.json(rows.map((g) => ({ ...adminGallery(g), ...flow.summary(g) })));
 });
 
 // 给后台用的相册资料：不含密码和密码哈希
-function adminGallery({ password, password_hash, link_before_delete, ...g }) {
+function adminGallery({ password, password_hash, link_before_delete, account_id, ...g }) {
   return { ...g, has_password: !!password_hash, link_problem: access.linkProblem({ ...g, password_hash })?.error || null };
 }
 const randomPin = () => String(crypto.randomInt(0, 1e6)).padStart(6, '0');
@@ -408,13 +422,22 @@ async function setPassword(gid, pw) {
 }
 const validDays = (d) => [30, 60, 90, 180, 365].includes(Number(d));
 
+// 这些会显示在客户页面，格式不对的一律改正
+function tidy(b) {
+  const out = {};
+  for (const f of ['title', 'subtitle']) if (f in b) out[f] = String(b[f] ?? '').trim().slice(0, 200);
+  if ('event_date' in b) out.event_date = /^\d{4}-\d\d-\d\d$/.test(b.event_date) ? b.event_date : '';
+  if ('select_limit' in b) out.select_limit = Math.min(Math.max(Math.trunc(Number(b.select_limit)) || 0, 0), 100000);
+  return out;
+}
 app.post('/api/admin/galleries', requireAdmin, async (req, res) => {
-  const { title, subtitle = '', event_date = '', password = '', select_limit = 0, days = 90 } = req.body;
+  const { password = '', select_limit = 0, days = 90 } = req.body;
+  const { title, subtitle = '', event_date = '' } = tidy(req.body);
   if (!title) return res.status(400).json({ error: '请填写标题' });
   const id = crypto.randomBytes(6).toString('base64url');
-  const lang = DESIGN.lang.values.includes(req.body.lang) ? req.body.lang : brand.get().lang;
-  q(`INSERT INTO galleries (id, title, subtitle, event_date, select_limit, expires_at, lang) VALUES (?, ?, ?, ?, ?, datetime('now', ?), ?)`)
-    .run(id, title, subtitle, event_date, Number(select_limit) || 0, validDays(days) ? `+${Number(days)} days` : null, lang);
+  const lang = DESIGN.lang.values.includes(req.body.lang) ? req.body.lang : brandOf(req.account.id).get().lang;
+  q(`INSERT INTO galleries (id, title, subtitle, event_date, select_limit, expires_at, lang, account_id) VALUES (?, ?, ?, ?, ?, datetime('now', ?), ?, ?)`)
+    .run(id, title, subtitle, event_date, tidy({ select_limit }).select_limit, validDays(days) ? `+${Number(days)} days` : null, lang, req.account.id);
   if (password) await setPassword(id, password);
   q("INSERT INTO gallery_actors (gallery_id, role, name, token) VALUES (?, 'owner', '主客户', ?)").run(id, access.newToken());
   audit(req, id, 'gallery_create');
@@ -422,24 +445,26 @@ app.post('/api/admin/galleries', requireAdmin, async (req, res) => {
 });
 
 // ---------- 品牌设置 ----------
-const adminBrand = (b) => ({ ...b, logo: b.logo ? '/brand/' + b.logo : '' });
-app.get('/api/admin/brand', requireAdmin, (req, res) => res.json(adminBrand(brand.get())));
+const adminBrand = (req, b) => ({ ...b, logo: b.logo ? brandOf(req.account.id).url + b.logo : '' });
+app.get('/api/admin/brand', requireAdmin, (req, res) => res.json(adminBrand(req, brandOf(req.account.id).get())));
 app.put('/api/admin/brand', requireAdmin, (req, res) => {
   const { error, out } = branding.clean(req.body || {});
   if (error) return res.status(400).json({ error });
-  res.json(adminBrand(brand.save(out)));
+  res.json(adminBrand(req, brandOf(req.account.id).save(out)));
 });
 const logoUpload = multer({ dest: path.join(DATA_DIR, 'tmp'), limits: { fileSize: 10 * 1024 * 1024 } }).single('file');
 app.post('/api/admin/brand/logo', requireAdmin, (req, res) => logoUpload(req, res, async (e) => {
   if (e || !req.file) return res.status(400).json({ error: e?.code === 'LIMIT_FILE_SIZE' ? 'Logo 不能超过 10 MB' : '没有文件' });
-  try { res.json(adminBrand(await brand.setLogo(req.file.path))); }
+  try { res.json(adminBrand(req, await brandOf(req.account.id).setLogo(req.file.path))); }
   catch { res.status(400).json({ error: '读不懂这个图片，请用 PNG、JPG、WebP 或 SVG' }); }
   finally { fs.rmSync(req.file.path, { force: true }); }
 }));
-app.delete('/api/admin/brand/logo', requireAdmin, (req, res) => res.json(adminBrand(brand.clearLogo())));
-app.get('/brand/:name', (req, res) => {
-  if (!brand.get().logo || req.params.name !== brand.get().logo) return res.sendStatus(404);
-  res.set('Cache-Control', 'public, max-age=31536000, immutable').sendFile(brand.file(req.params.name));
+app.delete('/api/admin/brand/logo', requireAdmin, (req, res) => res.json(adminBrand(req, brandOf(req.account.id).clearLogo())));
+app.get(['/brand/:name', '/brand/:aid/:name'], (req, res) => {
+  if (req.params.aid && !/^[1-9]\d{0,9}$/.test(req.params.aid)) return res.sendStatus(404);
+  const b = brandOf(Number(req.params.aid || OWNER)), { logo } = b.get();
+  if (!logo || req.params.name !== logo) return res.sendStatus(404);
+  res.set('Cache-Control', 'public, max-age=31536000, immutable').sendFile(b.file(logo));
 });
 
 // ---------- 跨相册搜索照片：文件名、文件夹、客户备注 ----------
@@ -451,36 +476,40 @@ app.get('/api/admin/search', requireAdmin, (req, res) => {
   const list = q(`SELECT p.id, p.filename, p.set_name, p.gallery_id, g.title, g.event_date, d.name AS folder, COALESCE(NULLIF(f.note, ''), r.note, '') AS note, substr(p.stored, 1, 8) AS v
     FROM photos p JOIN galleries g ON g.id = p.gallery_id AND g.deleted_at IS NULL
     LEFT JOIN folders d ON d.id = p.folder_id LEFT JOIN favorites f ON f.photo_id = p.id LEFT JOIN revisions r ON r.photo_id = p.id
-    WHERE ${words.map(() => `(${hay}) LIKE ? ESCAPE '\\'`).join(' AND ')}
-    ORDER BY g.created_at DESC, p.filename LIMIT 61`).all(...like);
+    WHERE g.account_id = ? AND ${words.map(() => `(${hay}) LIKE ? ESCAPE '\\'`).join(' AND ')}
+    ORDER BY g.created_at DESC, p.filename LIMIT 61`).all(req.account.id, ...like);
   res.json({ list: list.slice(0, 60), more: list.length > 60 });
 });
 
 // ---------- 通知 ----------
+const MINE = `COALESCE((SELECT account_id FROM galleries g WHERE g.id = notifications.gallery_id), ${OWNER}) = ?`;
 app.get('/api/admin/notifications', requireAdmin, (req, res) => {
   res.json({
-    unread: q('SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL').get().n,
-    list: q(`SELECT id, gallery_id, type, title, body, ${localTime('created_at')} AS time, read_at, email_status, email_error FROM notifications ORDER BY read_at IS NOT NULL, id DESC LIMIT 50`).all(),
+    unread: q('SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL AND ' + MINE).get(req.account.id).n,
+    list: q(`SELECT id, gallery_id, type, title, body, ${localTime('created_at')} AS time, read_at, email_status, email_error FROM notifications WHERE ${MINE} ORDER BY read_at IS NOT NULL, id DESC LIMIT 50`).all(req.account.id),
   });
 });
 app.post('/api/admin/notifications/read', requireAdmin, (req, res) => {
-  if (req.body.id) q("UPDATE notifications SET read_at = datetime('now') WHERE id = ? AND read_at IS NULL").run(Number(req.body.id));
-  else q("UPDATE notifications SET read_at = datetime('now') WHERE read_at IS NULL").run();
+  if (req.body.id) q("UPDATE notifications SET read_at = datetime('now') WHERE id = ? AND read_at IS NULL AND " + MINE).run(Number(req.body.id) || 0, req.account.id);
+  else q("UPDATE notifications SET read_at = datetime('now') WHERE read_at IS NULL AND " + MINE).run(req.account.id);
   res.json({ ok: true });
 });
-app.get('/api/admin/settings', requireAdmin, (req, res) => res.json({ notify_emails: notices.recipients().join(', '), smtp_ready: notices.ready }));
+app.get('/api/admin/settings', requireAdmin, (req, res) => res.json({ notify_emails: notices.recipients(req.account).join(', '), smtp_ready: notices.ready, own_email: req.account.id === OWNER ? null : req.account.email }));
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const list = String(req.body.notify_emails || '').split(/[\s,;，；]+/).filter(Boolean);
   const bad = list.find((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
   if (bad || list.length > 10) return res.status(400).json({ error: bad ? `邮箱格式不对：${bad}` : '最多 10 个邮箱' });
-  notices.setSetting('notify_emails', list.join(','));
-  notices.setSetting('site_url', `${req.protocol}://${req.get('host')}`); // 邮件里的后台链接
+  // 摄影师只能寄给自己，不然会变成帮人乱寄邮件的工具
+  if (req.account.id !== OWNER && list.some((x) => x.toLowerCase() !== req.account.email)) return res.status(400).json({ error: '通知只能寄到你注册的邮箱' });
+  notices.setRecipients(req.account.id, list);
+  if (req.account.id === OWNER) notices.setSetting('site_url', `${req.protocol}://${req.get('host')}`); // 邮件里的后台链接
   res.json({ ok: true });
 });
 app.post('/api/admin/settings/test-email', requireAdmin, async (req, res) => {
   if (!notices.ready) return res.status(400).json({ error: '服务器还没有设置发信邮箱' });
-  if (!notices.recipients().length) return res.status(400).json({ error: '请先填写并保存收件邮箱' });
-  try { await notices.test(); res.json({ ok: true }); }
+  if (!notices.recipients(req.account).length) return res.status(400).json({ error: '请先填写并保存收件邮箱' });
+  if (limits.tooMany(req, 'test-email', 5)) return res.status(429).json({ error: '太频繁了，请一小时后再试' });
+  try { await notices.test(req.account); res.json({ ok: true }); }
   catch (e) { res.status(502).json({ error: '发送失败：' + e.message }); }
 });
 
@@ -513,7 +542,7 @@ app.post('/api/admin/galleries/:gid/actors', requireAdmin, loadGallery, (req, re
 });
 app.post('/api/admin/actors/:aid/:op', requireAdmin, (req, res) => {
   const a = q('SELECT * FROM gallery_actors WHERE id = ? AND revoked_at IS NULL').get(req.params.aid);
-  if (!a) return res.status(404).json({ error: '链接不存在' });
+  if (!a || !myGallery(req, a.gallery_id)) return res.status(404).json({ error: '链接不存在' });
   if (req.params.op === 'regenerate') q('UPDATE gallery_actors SET token = ? WHERE id = ?').run(access.newToken(), a.id);
   else if (req.params.op === 'remove' && a.role === 'guest') q('UPDATE gallery_actors SET revoked_at = ?, token = ? WHERE id = ?').run(access.NOW(), access.newToken(), a.id);
   else return res.status(400).json({ error: '无效的操作' });
@@ -537,15 +566,15 @@ app.get('/api/admin/galleries/:gid', requireAdmin, loadGallery, (req, res) => {
 const statDays = (req) => [7, 30, 90, 365].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
 app.get('/api/admin/stats', requireAdmin, (req, res) => {
   const days = statDays(req);
-  const s = statsFor(null, days);
+  const s = statsFor(null, days, req.account.id);
   s.galleries = q(`SELECT g.id, g.title, g.event_date,
       COALESCE(SUM(e.type = 'visit'), 0) AS visits, COUNT(DISTINCT e.visitor) AS visitors,
       COALESCE(SUM(e.type = 'view'), 0) AS views, COALESCE(SUM(e.type IN ('download', 'zip')), 0) AS downloads,
       (SELECT ${localTime('MAX(created_at)')} FROM events x WHERE x.gallery_id = g.id) AS last_visit
     FROM galleries g LEFT JOIN events e ON e.gallery_id = g.id
       AND e.created_at >= datetime(date('now', '${TZ}', ?), '-8 hours')
-    WHERE g.deleted_at IS NULL GROUP BY g.id ORDER BY visits DESC, last_visit DESC`).all(`-${days - 1} days`);
-  s.since = q(`SELECT ${localTime('MIN(created_at)')} AS t FROM events`).get().t;
+    WHERE g.deleted_at IS NULL AND g.account_id = ? GROUP BY g.id ORDER BY visits DESC, last_visit DESC`).all(`-${days - 1} days`, req.account.id);
+  s.since = q(`SELECT ${localTime('MIN(created_at)')} AS t FROM events WHERE gallery_id IN (SELECT id FROM galleries WHERE account_id = ?)`).get(req.account.id).t;
   res.json(s);
 });
 app.get('/api/admin/galleries/:gid/stats', requireAdmin, loadGallery, (req, res) => {
@@ -667,7 +696,7 @@ app.post('/api/admin/galleries/:gid/folders', requireAdmin, loadGallery, (req, r
 
 app.patch('/api/admin/folders/:fid', requireAdmin, (req, res) => {
   const f = q('SELECT * FROM folders WHERE id = ?').get(req.params.fid);
-  if (!f) return res.status(404).json({ error: '文件夹不存在' });
+  if (!f || !myGallery(req, f.gallery_id)) return res.status(404).json({ error: '文件夹不存在' });
   if ('name' in req.body) {
     const name = String(req.body.name || '').trim().slice(0, 40);
     if (!name) return res.status(400).json({ error: '请填写文件夹名称' });
@@ -678,7 +707,7 @@ app.patch('/api/admin/folders/:fid', requireAdmin, (req, res) => {
 });
 
 app.delete('/api/admin/folders/:fid', requireAdmin, (req, res) => {
-  q('DELETE FROM folders WHERE id = ?').run(req.params.fid); // 照片的 folder_id 自动变为 NULL
+  q('DELETE FROM folders WHERE id = ? AND gallery_id IN (SELECT id FROM galleries WHERE account_id = ?)').run(req.params.fid, req.account.id); // 照片的 folder_id 自动变为 NULL
   res.json({ ok: true });
 });
 
@@ -718,9 +747,12 @@ app.patch('/api/admin/galleries/:gid', requireAdmin, loadGallery, (req, res) => 
   for (const [f, max] of [['welcome', 500], ['story', 5000]]) if (f in req.body && (typeof req.body[f] !== 'string' || req.body[f].length > max)) return res.status(400).json({ error: `${f === 'welcome' ? '欢迎文字' : '拍摄故事'}最多 ${max} 字` });
   if ('submitted_at' in req.body && !req.body.submitted_at) unlockSelection(req);
   const before = {}, after = {};
+  const text = tidy(req.body);
+  if ('title' in text && !text.title) return res.status(400).json({ error: '请填写标题' });
+  if ('cover_photo_id' in req.body) text.cover_photo_id = photoIn(req.gallery.id, req.body.cover_photo_id)?.id ?? null;
   for (const f of [...fields, ...flags]) {
     if (!(f in req.body)) continue;
-    const v = flags.includes(f) ? (Number(req.body[f]) ? 1 : 0) : req.body[f];
+    const v = flags.includes(f) ? (Number(req.body[f]) ? 1 : 0) : f in text ? text[f] : req.body[f];
     if (v === req.gallery[f]) continue;
     before[f] = req.gallery[f]; after[f] = v;
     q(`UPDATE galleries SET ${f} = ? WHERE id = ?`).run(v, req.gallery.id);
@@ -754,7 +786,7 @@ app.delete('/api/admin/galleries/:gid', requireAdmin, loadGallery, (req, res) =>
   res.json({ ok: true });
 });
 const loadTrash = (req, res, next) => {
-  req.gallery = q('SELECT * FROM galleries WHERE id = ? AND deleted_at IS NOT NULL').get(req.params.gid);
+  req.gallery = q('SELECT * FROM galleries WHERE id = ? AND deleted_at IS NOT NULL AND account_id = ?').get(req.params.gid, req.account.id);
   if (!req.gallery) return res.status(404).json({ error: '回收站里没有这个相册' });
   next();
 };
@@ -779,9 +811,23 @@ function emptyTrash() {
   }
 }
 
+// 空间：每人有上限；整台服务器也要留一点，不然全站都会停
+const RESERVE = Number(process.env.DISK_RESERVE_GB ?? 10) * accounts.GB;
+function spaceProblem(a, bytes) {
+  if (a.id === OWNER) return null;
+  if (people.room(a) < bytes) return '空间已经用完，请先删除不需要的相册（回收站里的也算），或联系我们加大空间';
+  const disk = fs.statfsSync(DATA_DIR);
+  return disk.bavail * disk.bsize - bytes < RESERVE ? '服务器空间暂时不足，请稍后再试' : null;
+}
+const checkSpace = (req, res, next) => {
+  const error = spaceProblem(req.account, Math.max(0, (Number(req.get('content-length')) || 0) - 1000));
+  if (error) return res.status(413).set('Connection', 'close').json({ error });
+  next();
+};
+const IMAGES = ['jpeg', 'png', 'tiff', 'webp', 'heif'];
 const upload = multer({ dest: path.join(DATA_DIR, 'tmp'), limits: { fileSize: 200 * 1024 * 1024 } });
 // ?replace=<照片编号> 当作这张的新版本（文件名可以不同）；?source=<原片编号> 指定这张精修对应哪张原片
-app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, upload.single('file'), async (req, res) => {
+app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, checkSpace, upload.single('file'), async (req, res) => {
   const gid = req.gallery.id, set = req.query.set === 'retouched' ? 'retouched' : 'original';
   if (!req.file) return res.status(400).json({ error: '没有文件' });
   const tmp = req.file.path, made = [];
@@ -814,6 +860,7 @@ app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, upload.s
     // 预览图转换为 sRGB 以保证网页上颜色准确；原图原封不动保留供下载
     const img = sharp(tmp, { failOn: 'none' }).rotate();
     const meta = await img.metadata();
+    if (!IMAGES.includes(meta.format)) return bad(400, '只能上传 JPG、PNG、TIFF 或 WebP 照片');
     const takenAt = exifTakenAt(meta.exif);
     const web = await img.clone().resize(2400, 2400, { fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 86, mozjpeg: true }).toFile(path.join(dir, 'web', stored + '.jpg'));
@@ -822,6 +869,9 @@ app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, upload.s
     fs.renameSync(tmp, path.join(dir, 'full', stored + path.extname(filename).toLowerCase()));
 
     const f = { filename, stored, width: web.width, height: web.height, bytes: req.file.size, sha256 };
+    // 同时上传很多张时，前面的可能刚好用完空间
+    const full = spaceProblem(req.account, f.bytes);
+    if (full) { made.push(path.join(dir, 'full', stored + path.extname(filename).toLowerCase())); return bad(413, full); }
     const existing = target();
     const { id, version } = tx(() => {
       let p = existing;
@@ -857,7 +907,7 @@ function linkSource(req, p, sourceId) {
 }
 function loadPhoto(req, res, next) {
   req.photo = q('SELECT * FROM photos WHERE id = ?').get(Number(req.params.pid) || 0);
-  if (!req.photo) return res.status(404).json({ error: '照片不存在' });
+  if (!req.photo || !myGallery(req, req.photo.gallery_id)) return res.status(404).json({ error: '照片不存在' });
   next();
 }
 app.put('/api/admin/photos/:pid/source', requireAdmin, loadPhoto, (req, res) => {
@@ -916,7 +966,7 @@ const suggestionsOf = (gid, actorId = null) => q(`SELECT s.photo_id, s.note, a.n
 function publicGallery(req, g) {
   const out = {};
   for (const f of ['title', 'subtitle', 'event_date', 'select_limit', 'submitted_at', 'offer_retouch', 'revision_submitted_at', 'expires_at', 'delivered_at', 'selection_locked_at', 'change_requested_at', 'welcome', 'story', ...Object.keys(DESIGN)]) out[f] = g[f];
-  return { ...out, look: brand.look(g), brand: brand.view(g), role: req.actor.role, actor_name: req.actor.name, has_password: !!g.password_hash,
+  return { ...out, look: brandOf(g.account_id).look(g), brand: brandOf(g.account_id).view(g), role: req.actor.role, actor_name: req.actor.name, has_password: !!g.password_hash,
     can: { select: !!g.offer_retouch && (!!g.allow_select || isAdmin(req)), original: canDownload(req, g, 'original'), retouched: canDownload(req, g, 'retouched') } };
 }
 
@@ -938,7 +988,7 @@ app.get('/api/g/:gid', loadClient, (req, res) => {
   const g = req.gallery;
   const first = q('SELECT id FROM photos WHERE gallery_id = ? ORDER BY id LIMIT 1').get(g.id);
   const cover_id = g.cover_photo_id || first?.id || null;
-  if (!hasAccess(req, g)) return res.status(403).json({ error: 'password', gallery: { title: g.title, event_date: g.event_date, cover_id, cover_focus: g.cover_focus, lang: g.lang, look: brand.look(g), brand: brand.view(g) } });
+  if (!hasAccess(req, g)) return res.status(403).json({ error: 'password', gallery: { title: g.title, event_date: g.event_date, cover_id, cover_focus: g.cover_focus, lang: g.lang, look: brandOf(g.account_id).look(g), brand: brandOf(g.account_id).view(g) } });
   // 隐藏文件夹里的照片客户看不到
   const folders = foldersOf(g.id).filter((f) => !f.hidden).map(({ id, name }) => ({ id, name }));
   const photos = sortPhotos(q(`
@@ -1162,14 +1212,14 @@ app.post('/api/g/:gid/change-request', loadClient, requireAccess, requireOwner, 
 // 后台看图
 app.get('/img/:pid/:size', requireAdmin, (req, res) => {
   const p = q('SELECT * FROM photos WHERE id = ?').get(req.params.pid);
-  if (!p || !['thumb', 'web', 'full'].includes(req.params.size)) return res.sendStatus(404);
+  if (!p || !myGallery(req, p.gallery_id) || !['thumb', 'web', 'full'].includes(req.params.size)) return res.sendStatus(404);
   if (req.params.size === 'full') return res.download(fileFor(p, 'full'), p.filename);
   res.set('Cache-Control', 'private, max-age=31536000, immutable').sendFile(fileFor(p, req.params.size));
 });
 // 后台看某个旧版本
 app.get('/img/v/:vid/:size', requireAdmin, (req, res) => {
   const d = q('SELECT gallery_id, stored, original_filename AS filename FROM deliverables WHERE id = ?').get(req.params.vid);
-  if (!d || !['thumb', 'web', 'full'].includes(req.params.size)) return res.sendStatus(404);
+  if (!d || !myGallery(req, d.gallery_id) || !['thumb', 'web', 'full'].includes(req.params.size)) return res.sendStatus(404);
   const gone = (e) => { if (e && !res.headersSent) res.sendStatus(404); };
   if (req.params.size === 'full') return res.download(fileFor(d, 'full'), d.filename, gone);
   res.set('Cache-Control', 'private, max-age=31536000, immutable').sendFile(fileFor(d, req.params.size), gone);
@@ -1306,7 +1356,19 @@ async function backfillTakenAt() {
 backfillTakenAt();
 // 第一次升级：旧精修按文件名配对原片，都齐了的算已交付
 if (firstWorkflow) for (const { id } of q('SELECT id FROM galleries').all()) { vers.link(id); checkDelivered(id, false); }
+// 注销满 30 天的账号：相册、照片、品牌全部清掉
+function emptyAccounts() {
+  people.cleanup();
+  for (const { id } of people.expired()) {
+    for (const g of q('SELECT id FROM galleries WHERE account_id = ?').all(id)) { q("UPDATE galleries SET deleted_at = COALESCE(deleted_at, datetime('now')) WHERE id = ?").run(g.id); purge(g.id); }
+    fs.rmSync(path.join(DATA_DIR, 'brand', String(id)), { recursive: true, force: true });
+    q('DELETE FROM settings WHERE key IN (?, ?)').run(`brand:${id}`, `notify_emails:${id}`);
+    q('DELETE FROM accounts WHERE id = ?').run(id);
+    console.log(`注销满 30 天，已清除账号 ${id}`);
+  }
+}
 emptyTrash(); setInterval(emptyTrash, 3600e3).unref();
+emptyAccounts(); setInterval(emptyAccounts, 3600e3).unref();
 limits.cleanup(); setInterval(limits.cleanup, 24 * 3600e3).unref();
 
 app.listen(PORT, () => {

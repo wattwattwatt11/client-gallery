@@ -1,27 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const net = require('node:net');
-const { start, addPhoto, gallery } = require('./helper');
-// 最小的假邮件服务器；reject = true 时拒收
-function mailbox() {
-  const box = { got: [], reject: false };
-  const srv = net.createServer((c) => {
-    let data = false, buf = ''; c.write('220 test\r\n');
-    c.on('error', () => {});
-    c.on('data', (d) => {
-      buf += d;
-      for (let i; (i = buf.indexOf('\r\n')) >= 0;) {
-        const line = buf.slice(0, i); buf = buf.slice(i + 2);
-        if (data) { if (line === '.') { data = false; box.got.push(box.cur); c.write('250 ok\r\n'); } else box.cur += line + '\n'; continue; }
-        if (/^DATA/i.test(line)) { data = true; box.cur = ''; c.write('354 go\r\n'); }
-        else if (/^RCPT/i.test(line) && box.reject) c.write('550 no\r\n');
-        else if (/^QUIT/i.test(line)) c.end('221 bye\r\n');
-        else c.write('250 ok\r\n');
-      }
-    });
-  });
-  return new Promise((r) => srv.listen(0, '127.0.0.1', () => r(Object.assign(box, { port: srv.address().port, close: () => srv.close() }))));
-}
+const { start, addPhoto, gallery, mailbox } = require('./helper');
 const until = async (f) => { for (let i = 0; i < 100; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 30)); } throw new Error('等太久'); };
 
 test('提交选片：站内一条、邮件一封；重复提交和刷新不会再通知；解锁后重新提交会再通知', async () => {
