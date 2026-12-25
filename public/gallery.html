@@ -20,31 +20,59 @@
   #pw .btn:hover { background: #fff; color: #111; }
   #pw .err { color: #ffb3b3; font-size: 13px; min-height: 20px; margin-top: 10px; }
 
+  /* 品牌与主题：--fill 是摄影师挑的主色，没挑就用墨色 */
+  .btn.solid { background: var(--fill, var(--ink)); border-color: var(--fill, var(--ink)); color: var(--fill-on, #fff); }
+  .btn.solid:hover { background: var(--fill, #000); color: var(--fill-on, #fff); filter: brightness(.9); }
+  .mk { font-family: var(--serif); font-size: 20px; letter-spacing: .04em; } .mk:empty { display: none; }
+  .mk img { display: inline-block; max-width: 180px; max-height: 64px; vertical-align: middle; } .mk img.light { filter: brightness(0) invert(1); }
+  #pw .mk { margin-bottom: 28px; }
+  #hero > .mk { position: relative; text-align: center; padding: 28px 24px 0; }
+  #hero.cover-center > .mk, #hero.cover-left > .mk { position: absolute; top: 0; left: 0; right: 0; padding-top: calc(28px + env(safe-area-inset-top)); text-shadow: 0 1px 12px rgba(0,0,0,.35); }
+  #hero.cover-left > .mk { text-align: left; padding-left: 6vw; }
+  #hero.cover-split > .mk { position: absolute; top: 0; right: 0; width: 46.5%; }
+  #hero.cover-none > .mk { padding: 0 0 36px; } #hero.cover-frame > .mk { padding-top: 32px; }
+  #intro { max-width: 640px; margin: 0 auto; padding: 64px 24px; text-align: center; line-height: 1.9; font-size: 15px; }
+  #intro .welcome { font-family: var(--serif); font-size: 26px; line-height: 1.5; margin: 0; text-wrap: balance; white-space: pre-line; overflow-wrap: anywhere; }
+  #intro .story { margin-top: 24px; white-space: pre-line; overflow-wrap: anywhere; text-align: left; } #intro .story:first-child { margin-top: 0; }
+  .sign { font-family: var(--serif); font-size: 20px; margin: 24px 0 0; }
+  #guide { max-width: 640px; margin: 64px auto 0; padding: 0 18px; border: 1px solid var(--line); font-size: 14px; line-height: 1.8; }
+  #guide summary { min-height: 52px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; } #guide summary::-webkit-details-marker { display: none; }
+  #guide summary::after { content: '+'; font-size: 20px; color: var(--muted); } #guide[open] summary::after { content: '–'; }
+  #guide ul { margin: 0 0 14px; padding-left: 18px; } #guide p { margin: 0 0 16px; white-space: pre-line; overflow-wrap: anywhere; }
+  #foot { text-align: center; padding: 56px 16px 0; font-size: 13px; color: var(--muted); } #foot:empty { display: none; }
+  #foot .mk { color: var(--ink); } #foot .sign { margin-top: 10px; }
+  #foot .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; margin-top: 12px; } #foot .links a { min-height: 44px; display: inline-flex; align-items: center; overflow-wrap: anywhere; }
+  #foot .copy { margin: 12px 0 0; }
+  h1 { text-wrap: balance; overflow-wrap: break-word; max-width: 100%; }
+  #hero.cover-split h1 { font-size: clamp(36px, 4.4vw, 68px); } #hero.cover-split h1.t-3 { font-size: clamp(27px, 3.2vw, 48px); }
+
   /* 封面 */
   /* 封面：center 居中 / left 左下 / split 分屏 / frame 相框 / none 无封面 */
   #hero { position: relative; color: var(--ink); }
   #hero .cover-img { background: #ddd8d0 center/cover no-repeat; }
   #hero .inner { position: relative; text-align: center; padding: 0 24px; }
   #hero h1 { font-family: var(--serif); font-weight: 300; font-size: clamp(40px, 7vw, 84px); margin: 0; letter-spacing: .02em; line-height: 1.05; }
+  #hero h1.t-3 { font-size: clamp(32px, 5vw, 60px); line-height: 1.12; }
   #hero .sub { margin: 14px 0 0; font-size: 13px; letter-spacing: .3em; text-transform: uppercase; opacity: .75; }
-  #hero .btn { margin-top: 36px; padding: 12px 32px; }
+  #hero .sub span { display: inline-block; } #hero .sub span + span::before { content: '·'; margin: 0 .6em; }
+  #hero .btn { min-height: 44px; margin-top: 36px; padding: 12px 32px; }
 
   #hero.cover-center, #hero.cover-left { height: 100vh; height: 100svh; display: flex; align-items: flex-end; justify-content: center; color: #fff; }
   .cover-center .cover-img, .cover-left .cover-img { position: absolute; inset: 0; }
   .cover-center .cover-img::after, .cover-left .cover-img::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,0) 40%, rgba(0,0,0,.55)); }
-  .cover-center .inner { padding-bottom: 12vh; }
+  #hero.cover-center .inner { padding-bottom: 12vh; }
   #hero.cover-left { justify-content: flex-start; }
-  .cover-left .inner { text-align: left; padding: 0 6vw 10vh; }
+  #hero.cover-left .inner { text-align: left; padding: 0 6vw 10vh; }
   .cover-left .cover-img::after { background: linear-gradient(to top right, rgba(0,0,0,.6), rgba(0,0,0,0) 55%); }
   .cover-center .btn, .cover-left .btn { border-color: #fff; color: #fff; }
   .cover-center .btn:hover, .cover-left .btn:hover { background: #fff; color: #111; }
 
   #hero.cover-split { display: grid; grid-template-columns: 1.15fr 1fr; height: 100vh; height: 100svh; }
-  .cover-split .inner { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 6vw; }
+  #hero.cover-split .inner { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 6vw; }
 
   #hero.cover-frame { padding: 4vw 4vw 0; }
   .cover-frame .cover-img { height: 74vh; height: 74svh; }
-  .cover-frame .inner { padding: 48px 24px 16px; }
+  #hero.cover-frame .inner { padding: 48px 24px 16px; }
 
   #hero.cover-none { padding: 14vh 24px 4vh; }
   .cover-none .cover-img { display: none; }
@@ -52,14 +80,18 @@
   #preview { background: #fdf3e6; color: #8a5a14; font-size: 12px; text-align: center; padding: 6px; }
 
   /* 导航 */
-  nav { position: sticky; top: 0; z-index: 50; background: rgba(250,248,245,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  nav { position: sticky; top: 0; z-index: 50; background: rgba(250,248,245,.94); background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
   nav .bar { max-width: 1600px; margin: 0 auto; display: flex; align-items: center; gap: 16px; padding: 14px 24px; }
   nav .brand { font-family: var(--serif); font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
   nav .tabs { display: flex; gap: 4px; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   nav .tabs::-webkit-scrollbar { display: none; }
   nav .tab-sep { flex: none; width: 1px; height: 16px; background: var(--line); margin: 0 18px; }
   nav .tab { background: none; border: 0; padding: 8px 12px; font-size: 13px; letter-spacing: .06em; color: var(--muted); border-bottom: 1px solid transparent; white-space: nowrap; }
-  nav .tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+  nav .tab.active { color: var(--ink); border-bottom-color: var(--fill, var(--ink)); }
+  /* 横向可以滑动时，哪一边还有内容就在哪一边淡出 */
+  .fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
+  .fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); }
+  .fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
   nav .tab .n { font-size: 11px; opacity: .7; margin-left: 2px; }
   nav .actions { flex: 1; display: flex; justify-content: flex-end; }
   dialog { border: 0; padding: 0; width: min(480px, calc(100% - 24px)); max-height: 88dvh; background: var(--surface); color: var(--ink); }
@@ -87,9 +119,9 @@
 
   .tile .overlay { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.35), transparent 40%); opacity: 0; transition: opacity .2s; }
   .tile:hover .overlay { opacity: 1; }
-  .tile .acts { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity .2s; }
+  .tile .acts { position: absolute; right: 4px; bottom: 4px; display: flex; opacity: 0; transition: opacity .2s; }
   .tile:hover .acts, .tile.heart-on .acts { opacity: 1; }
-  .tile .acts button, .tile .acts a { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); display: flex; align-items: center; justify-content: center; color: var(--ink); }
+  .tile .acts button, .tile .acts a { width: 44px; height: 44px; padding: 4px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92) content-box; display: flex; align-items: center; justify-content: center; color: var(--ink); }
   .tile.heart-on .acts .dl { display: none; }
   .tile:hover .acts .dl { display: flex; }
   .tile .note-dot { position: absolute; left: 8px; bottom: 8px; background: rgba(255,255,255,.92); font-size: 11px; padding: 3px 8px; border-radius: 10px; }
@@ -98,8 +130,8 @@
   .tile .rev-tag.done { background: #eaf4ec; color: #2f6b40; }
   .tile.rev-on { outline: 2px solid #c98a2e; outline-offset: -2px; }
   .tile.rev-on .acts { opacity: 1; }
-  .tile .acts .rb.rev-on, #lbRev.rev-on { background: #c98a2e; color: #fff; }
-  #lb #lbRev { width: auto; padding: 0 14px; border-radius: 21px; gap: 6px; font-size: 13px; white-space: nowrap; }
+  .tile .acts .rb.rev-on, #lbRev.rev-on { background-color: #c98a2e; color: #fff; }
+  #lb #lbRev { width: auto; padding: 0 14px; border-radius: 22px; gap: 6px; font-size: 13px; white-space: nowrap; }
   #lb #lbRev .icon { width: 18px; height: 18px; }
 
   .tile .rev-tag.wait { background: #e8eef7; color: #2c4f7c; }
@@ -134,7 +166,7 @@
   #lb .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; gap: 8px; }
   #lb .top .name { font-size: 12px; color: var(--muted); letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #lb .top .tools { display: flex; gap: 4px; align-items: center; }
-  #lb .iconbtn { width: 42px; height: 42px; border: 0; background: none; display: flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 50%; text-decoration: none; }
+  #lb .iconbtn { flex: none; width: 44px; height: 44px; border: 0; background: none; display: flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 50%; text-decoration: none; }
   #lb .iconbtn:hover { background: rgba(0,0,0,.05); }
   #lb .stage { flex: 1; position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 64px; touch-action: pan-y; }
   #lb .stage img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 4px 30px rgba(0,0,0,.08); user-select: none; -webkit-user-drag: none; }
@@ -177,13 +209,19 @@
     nav .brand { font-size: 18px; flex-basis: 60%; }
     nav .actions { flex: 0; order: 2; }
     nav .tabs { order: 3; width: 100%; overflow-x: auto; }
-    nav .tabs { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); padding-right: 40px; }
-    nav .tab-sep { margin: 0 8px; }
+    nav .tab { min-height: 44px; } nav .tab-sep { margin: 0 8px; }
+    .btn.small { min-height: 44px; }
+    /* 标题固定三个大小：一般 / 长 / 特长 */
+    #hero h1.t-1, #pw h1.t-1 { font-size: 42px; } #hero h1.t-2, #pw h1.t-2 { font-size: 34px; line-height: 1.12; } #hero h1.t-3, #pw h1.t-3 { font-size: 27px; line-height: 1.2; }
+    #hero .sub span { display: block; } #hero .sub span + span { margin-top: 6px; } #hero .sub span + span::before { content: none; }
+    #hero.cover-split > .mk { position: static; order: -1; width: auto; padding-bottom: 20px; } #hero.cover-split .cover-img { height: 64svh; }
+    #intro { padding: 48px 24px; } #guide { margin-left: 10px; margin-right: 10px; }
+    .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
     main { padding: 16px 6px 160px; }
-    #hero.cover-split { grid-template-columns: 1fr; grid-template-rows: 64svh auto; height: auto; }
-    .cover-split .inner { padding: 40px 24px 24px; }
+    #hero.cover-split { grid-template-columns: 1fr; height: auto; }
+    #hero.cover-split .inner { padding: 40px 24px 24px; }
     .cover-frame .cover-img { height: 62svh; }
-    .cover-frame .inner, .cover-split .inner { padding-top: 32px; }
+    #hero.cover-frame .inner, #hero.cover-split .inner { padding-top: 32px; }
     .tile .acts { opacity: 1; }
     .tile .acts .dl { display: none !important; }
     .tile .overlay { display: none; }
@@ -193,17 +231,23 @@
     #selbar .btn { padding: 8px 14px; }
     #revbar { gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
     #lb #lbRev span { display: none; }
-    #lb #lbRev { padding: 0; width: 42px; }
+    #lb #lbRev { padding: 0; width: 44px; }
   }
+  /* 没有鼠标的设备（平板）没有「移上去」，按钮要一直看得到 */
+  @media (hover: none) { .tile .acts { opacity: 1; } .tile .acts .dl { display: none !important; } nav .tab, .btn.small { min-height: 44px; } }
+  /* 横着拿 iPhone 时避开刘海 */
+  nav .bar, main, #lb .top, #lb .bottom, #selbar, #revbar { padding-left: max(var(--px, 16px), env(safe-area-inset-left)); padding-right: max(var(--px, 16px), env(safe-area-inset-right)); }
+  nav .bar, main { --px: 24px; } @media (max-width: 760px) { nav .bar { --px: 16px; } main { --px: 6px; } }
 </style>
 </head>
 <body>
 
 <div id="pw" class="hidden">
   <form id="pwForm">
+    <div class="mk" id="pwBrand"></div>
     <h1 id="pwTitle"></h1>
     <p id="pwDate"></p>
-    <input type="password" id="pwInput" placeholder="请输入相册密码" autocomplete="current-password" required>
+    <input type="password" id="pwInput" aria-label="相册密码" placeholder="请输入相册密码" autocomplete="current-password" required>
     <button class="btn" type="submit">进入相册</button>
     <div class="err" id="pwErr"></div>
   </form>
@@ -213,19 +257,21 @@
   <div id="preview" class="hidden">摄影师预览 · 你的操作不会计入访问数据</div>
   <header id="hero">
     <div class="cover-img" id="coverImg"></div>
+    <div class="mk" id="heroBrand"></div>
     <div class="inner">
       <h1 id="title"></h1>
       <p class="sub" id="subtitle"></p>
-      <button class="btn" onclick="document.querySelector('nav').scrollIntoView({behavior:'smooth'})">查看相册 · View Gallery</button>
+      <button class="btn" onclick="($('intro').classList.contains('hidden') ? document.querySelector('nav') : $('intro')).scrollIntoView({behavior:'smooth'})">查看相册</button>
     </div>
   </header>
+  <section id="intro" class="hidden"></section>
 
   <nav>
     <div class="bar">
       <div class="brand" id="brand"></div>
       <div class="tabs" id="tabs"></div>
       <div class="actions">
-        <button class="btn small" id="dlBtn"><svg class="icon"><use href="#i-download"/></svg>下载</button>
+        <button class="btn small" id="dlBtn"><svg class="icon"><use href="#i-download"/></svg><span>下载</span></button>
       </div>
     </div>
   </nav>
@@ -235,6 +281,8 @@
     <div id="filters" class="hidden"></div>
     <div id="grid"></div>
     <div class="empty hidden" id="empty"></div>
+    <details id="guide" class="hidden"></details>
+    <footer id="foot"></footer>
   </main>
 
   <div id="selbar" class="hidden">
@@ -245,7 +293,7 @@
   </div>
   <button id="topBtn" class="hidden" aria-label="回到顶部"></button>
   <div id="revbar" class="hidden">
-    <span class="count">需要微调<b id="revCount">0</b>张</span>
+    <span class="count"><span>需要微调</span><b id="revCount">0</b></span>
     <button class="btn small" id="submitRev">提交微调</button>
   </div>
 </div>
@@ -294,6 +342,7 @@
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 </svg>
 
+<script src="/gallery-en.js"></script>
 <script>
 const gid = location.pathname.split('/').pop();
 const $ = (id) => document.getElementById(id);
@@ -301,27 +350,69 @@ let G, photos = [], folders = [], favs = new Map(), revs = new Map(), sugs = new
 // 图片网址带版本号：摄影师替换同名照片后，浏览器会拿到新图
 const img = (p, size) => `/i/${gid}/${p.id}/${size}${p.v ? '?v=' + p.v : ''}`;
 
+// ---------- 中英文 ----------
+// 中文原文就是键，英文在 gallery-en.js；{n} 换成数字，{n:photo:photos} 会按单复数选字
+let en = false;
+const fill = (s, v) => s.replace(/\{(\w+)(?::([^:}]*):([^}]*))?\}/g, (m, k, one, many) => (k in v ? (one === undefined ? v[k] : `${v[k]} ${+v[k] === 1 ? one : many}`) : m));
+const patterns = Object.keys(EN).filter((k) => k.includes('{')).map((k) => [k, [...k.matchAll(/\{(\w+)\}/g)].map((m) => m[1]), new RegExp('^' + k.split(/\{\w+\}/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$')]);
+function L(s, v = {}) {
+  if (!en) return fill(s, v);
+  if (EN[s] !== undefined) return fill(EN[s], v);
+  // 服务器送来、已经填好数字的句子
+  for (const [k, names, re] of patterns) { const m = re.exec(s); if (m) return fill(EN[k], Object.fromEntries(names.map((n, i) => [n, m[i + 1]]))); }
+  return s;
+}
+function setLang(lang) {
+  if (lang !== 'en' || en) return;
+  en = true; document.documentElement.lang = 'en';
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (n) => (['SCRIPT', 'STYLE'].includes(n.parentElement.tagName) ? 2 : 1));
+  for (let n; (n = walk.nextNode());) { const k = n.data.trim(); if (EN[k] !== undefined) n.data = n.data.replace(k, EN[k]); }
+  for (const a of ['title', 'aria-label', 'placeholder']) for (const el of document.querySelectorAll(`[${a}]`)) el.setAttribute(a, L(el.getAttribute(a)));
+}
+
+// ---------- 品牌与主题 ----------
+function setLook(look) {
+  if (!look) return;
+  for (const [k, v] of Object.entries(look.vars)) document.documentElement.style.setProperty(k, v);
+  if (look.font_css && !$('brandFont')) document.head.append(Object.assign(document.createElement('link'), { id: 'brandFont', rel: 'stylesheet', href: look.font_css }));
+}
+const mark = (b, light) => (b.logo && (!light || b.logo_alpha) ? `<img class="${light ? 'light' : ''}" src="${esc(b.logo)}" alt="${esc(b.name || 'Logo')}">` : b.name ? `<span>${esc(b.name)}</span>` : '');
+function contacts(b) {
+  const link = (href, text, out) => `<a href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ''}>${esc(text)}</a>`;
+  return [b.website && link(b.website, new URL(b.website).hostname.replace(/^www\./, ''), 1), b.chat && link(b.chat, L('发消息给摄影师'), 1), b.email && link('mailto:' + b.email, b.email), b.phone && link('tel:' + b.phone.replace(/[^\d+]/g, ''), b.phone),
+    b.instagram && link(b.instagram, 'Instagram', 1), b.facebook && link(b.facebook, 'Facebook', 1), b.xiaohongshu && link(b.xiaohongshu, L('小红书'), 1)].filter(Boolean).join('');
+}
+const footer = (b) => { const c = contacts(b), m = mark(b); return m || c || b.signature || b.copyright ? `${m ? `<div class="mk">${m}</div>` : ''}${b.signature ? `<p class="sign">${esc(b.signature)}</p>` : ''}${c ? `<div class="links">${c}</div>` : ''}${b.copyright ? `<p class="copy">${esc(b.copyright)}</p>` : ''}` : ''; };
+// 标题按长度分三档；CJK 算两格
+function setTitle(el, text) {
+  const n = [...text].reduce((a, c) => a + (c.codePointAt(0) > 0x2e80 ? 2 : 1), 0);
+  el.textContent = text.replace(/ ([&＆+x×]) /g, ' $1\u00a0'); // 「&」跟着后面的名字一起换行
+  el.classList.remove('t-1', 't-2', 't-3'); el.classList.add(n <= 16 ? 't-1' : n <= 30 ? 't-2' : 't-3');
+}
+
 function toast(msg) {
-  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  const t = $('toast'); t.textContent = L(msg); t.classList.add('show');
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600);
 }
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(data.error || '出错了'), { data, status: r.status });
+  if (!r.ok) throw Object.assign(new Error(L(data.error || '出错了')), { data, status: r.status });
   return data;
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function fmtDate(d) {
   if (!d) return '';
   const dt = new Date(d + 'T00:00:00');
-  return isNaN(dt) ? d : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  if (isNaN(dt)) return d;
+  // 用不会断开的空格，日期不会被拆成两行
+  return (en ? dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : `${dt.getFullYear()} 年 ${dt.getMonth() + 1} 月 ${dt.getDate()} 日`).replace(/ /g, '\u00a0');
 }
 
 async function load() {
   try {
     const data = await api('GET', '/api/g/' + gid);
-    G = data.gallery; photos = data.photos; folders = data.folders || [];
+    G = data.gallery; setLang(G.lang); setLook(G.look); photos = data.photos; folders = data.folders || [];
     favs = new Map((G.role === 'guest' ? data.suggestions : data.favorites).map((f) => [f.photo_id, f.note]));
     sugs = new Map();
     if (G.role !== 'guest') for (const x of data.suggestions) sugs.set(x.photo_id, [...(sugs.get(x.photo_id) || []), x]);
@@ -333,13 +424,15 @@ async function load() {
   } catch (e) {
     if (e.data?.error === 'password') {
       const g = e.data.gallery;
+      setLang(g.lang); setLook(g.look); $('pwBrand').innerHTML = mark(g.brand, true);
       document.title = g.title;
-      $('pwTitle').textContent = g.title; $('pwDate').textContent = fmtDate(g.event_date);
+      setTitle($('pwTitle'), g.title); $('pwDate').textContent = fmtDate(g.event_date);
       if (g.cover_id) Object.assign($('pw').style, { backgroundImage: `url(/i/${gid}/${g.cover_id}/web)`, backgroundPosition: g.cover_focus || '50% 50%' });
       $('pw').classList.remove('hidden');
       $('pwInput').focus();
     } else {
-      document.body.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+      setLang(e.data?.lang || (navigator.language.startsWith('zh') ? 'zh' : 'en')); setLook(e.data?.look);
+      document.body.innerHTML = `<div class="empty" role="alert">${esc(L(e.message))}</div>${e.data?.brand ? `<footer id="foot">${footer(e.data.brand)}</footer>` : ''}`;
     }
   }
 }
@@ -356,19 +449,19 @@ const proofOn = () => !!G.offer_retouch;
 const isGuest = () => G.role === 'guest';
 const canPick = (p) => p.set_name === 'original' && G.can.select;
 const canDl = (p) => G.can[p.set_name];
-const dlTitle = (p) => (p.set_name === 'retouched' ? '下载精修成片' : '下载原片（调色后）');
+const dlTitle = (p) => L(p.set_name === 'retouched' ? '下载精修成片' : '下载原片（调色后）');
 // 精修微调：客户对精修照片标「需要微调」
 const canRev = (p) => p.set_name === 'retouched' && proofOn() && !isGuest();
 const revPending = () => [...revs.values()].filter((r) => !r.done_at);
 const revLocked = () => !!G.revision_submitted_at;
 const REV = { open: ['需要微调', ''], working: ['处理中', ''], updated: ['已更新，待你确认', 'wait'], declined: ['摄影师有回复', 'wait'], confirmed: ['已确认 ✓', 'done'] };
-const revTag = (p) => { const rv = canRev(p) && revs.get(p.id); return rv ? `<span class="rev-tag ${REV[rv.status][1]}">${REV[rv.status][0]}</span>` : ''; };
+const revTag = (p) => { const rv = canRev(p) && revs.get(p.id); return rv ? `<span class="rev-tag ${REV[rv.status][1]}">${L(REV[rv.status][0])}</span>` : ''; };
 const revWait = () => [...revs.values()].filter((r) => r.status === 'updated' || r.status === 'declined');
 // 备选 / 确定 / 排除
 const markOf = (p) => (favs.has(p.id) ? 'yes' : marks.get(p.id)?.mark || null);
 const canMark = (p) => canPick(p) && !isGuest() && !G.submitted_at;
 const replied = (p) => msgs.get(p.id)?.at(-1)?.role === 'admin';
-const fmtTime = (t) => new Date(t.replace(' ', 'T') + (t.endsWith('Z') ? '' : 'Z')).toLocaleString('zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtTime = (t) => new Date(t.replace(' ', 'T') + (t.endsWith('Z') ? '' : 'Z')).toLocaleString(en ? 'en-GB' : 'zh-CN', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 // 照片区的起点（导航列是固定的，它自己的位置会跟着滚动变，不能拿来算）
 const topY = () => document.querySelector('main').offsetTop - document.querySelector('nav').offsetHeight;
 const goTab = (t, f = 'all') => { tab = t; filter = f; refresh(); document.querySelector('nav').scrollIntoView({ behavior: 'smooth' }); };
@@ -377,13 +470,34 @@ const refresh = () => { renderTabs(); renderGrid(); renderSelbar(); renderDownlo
 function render() {
   document.title = G.title;
   $('preview').classList.toggle('hidden', G.role !== 'admin');
-  $('title').textContent = $('brand').textContent = G.title;
-  $('subtitle').textContent = [G.subtitle, fmtDate(G.event_date)].filter(Boolean).join(' · ');
+  setTitle($('title'), G.title); $('brand').textContent = G.title;
+  $('subtitle').innerHTML = [G.subtitle, fmtDate(G.event_date)].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('');
+  const dark = ['center', 'left'].includes(G.cover_style || 'center');
+  $('heroBrand').innerHTML = mark(G.brand, dark);
+  $('intro').classList.toggle('hidden', !G.welcome && !G.story);
+  $('intro').innerHTML = (G.welcome ? `<p class="welcome">${esc(G.welcome)}</p>` : '') + (G.story ? `<div class="story">${esc(G.story)}</div>` : '') + (G.brand.signature ? `<p class="sign">— ${esc(G.brand.signature)}</p>` : '');
+  renderGuide();
+  $('foot').innerHTML = footer(G.brand);
   $('hero').className = 'cover-' + (G.cover_style || 'center');
+  atHero(); // 要在封面样式定下来之后，高度才对
   if (G.cover_id) Object.assign($('coverImg').style, { backgroundImage: `url(/i/${gid}/${G.cover_id}/web)`, backgroundPosition: G.cover_focus || '50% 50%' });
   // 已交付精修时默认先看精修，否则先看全部照片选片
   if (!tab || (!viewFor(tab).length && tab !== 'favorites')) tab = byset('retouched').length && (G.submitted_at || G.delivered_at || isGuest()) ? 'retouched' : 'original';
   refresh();
+}
+
+// 使用说明：只写确定的事；版权和社交平台使用的说明由摄影师自己填
+function renderGuide() {
+  const has = (s) => byset(s).length > 0, dl = G.can.original || G.can.retouched, out = [];
+  if (has('retouched') && has('original')) out.push(L('「精修」是完成修图的成片；「全部照片」调好了颜色，没有逐张精修。'));
+  if (dl) {
+    out.push(L('建议下载后存两份，例如电脑一份、云端或移动硬盘一份。'));
+    if (G.expires_at) out.push(L('这个链接有效到 {date}，请在那之前下载。', { date: fmtDate(new Date(G.expires_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-CA')) }));
+    out.push(L('打包好的 ZIP 保留 24 小时，过期可以重新打包。'));
+  }
+  const show = !isGuest() && (out.length > 0 || G.brand.usage);
+  $('guide').classList.toggle('hidden', !show);
+  if (show) $('guide').innerHTML = `<summary>${L('使用说明')}</summary><ul>${out.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${G.brand.usage ? `<p>${esc(G.brand.usage)}</p>` : ''}`;
 }
 
 // 标签：tab = 'retouched' | 'favorites' | 'original'（全部照片）| 'f:<文件夹id>' | 'f:none'（其他）
@@ -397,48 +511,60 @@ function viewFor(t) {
 function renderTabs() {
   // 左组：精修 + 我的选片；右组：全部照片 + 各文件夹
   const groupA = [], groupB = [];
-  if (byset('retouched').length) groupA.push(['retouched', '精修', byset('retouched').length]);
-  if (byset('original').length && proofOn()) groupA.push(['favorites', isGuest() ? '♥ 我推荐的' : '♥ 我的选片', favs.size]);
-  if (sugs.size) groupA.push(['suggested', '亲友推荐', sugs.size]);
-  groupB.push(['original', '全部照片', byset('original').length]);
+  if (byset('retouched').length) groupA.push(['retouched', L('精修'), byset('retouched').length]);
+  if (byset('original').length && proofOn()) groupA.push(['favorites', L(isGuest() ? '♥ 我推荐的' : '♥ 我的选片'), favs.size]);
+  if (sugs.size) groupA.push(['suggested', L('亲友推荐'), sugs.size]);
+  groupB.push(['original', L('全部照片'), byset('original').length]);
   for (const f of folders) {
     const n = viewFor('f:' + f.id).length;
     if (n) groupB.push(['f:' + f.id, esc(f.name), n]);
   }
   const other = viewFor('f:none').length;
-  if (folders.length && other && other < byset('original').length) groupB.push(['f:none', '其他', other]);
+  if (folders.length && other && other < byset('original').length) groupB.push(['f:none', L('其他'), other]);
   const btn = ([k, label, n]) => `<button class="tab ${k === tab ? 'active' : ''}" data-k="${k}">${label}<span class="n">${n}</span></button>`;
   $('tabs').innerHTML = groupA.map(btn).join('') + (groupA.length ? '<span class="tab-sep"></span>' : '') + groupB.map(btn).join('');
   $('tabs').querySelectorAll('.tab').forEach((b) => b.onclick = () => { const past = scrollY > topY(); tab = b.dataset.k; filter = 'all'; refresh(); if (past) scrollTo(0, topY()); });
-  $('tabs').querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // 只滑动标签列本身；选中的停在中间，两边都看得到还有别的
+  const on = $('tabs').querySelector('.tab.active'), box = $('tabs');
+  if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+  fades(box);
 }
+
+function fades(el) {
+  el.classList.toggle('fade-l', el.scrollLeft > 4);
+  el.classList.toggle('fade-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+}
+for (const id of ['tabs', 'filters']) $(id).addEventListener('scroll', (e) => fades(e.target), { passive: true });
 
 function renderNotice() {
   const n = $('notice'); n.className = 'notice';
   const proofing = proofOn() && byset('original').length && tab !== 'retouched';
   if (tab === 'retouched' && proofOn() && !isGuest()) {
     const pend = revPending().length, wait = revWait().length;
-    const head = G.delivered_at ? '<strong>成片已交付 ✨</strong> 点右上角「下载」可以一次拿到全部。<br>' : '';
-    if (wait) { n.classList.add('done'); n.innerHTML = `<strong>${wait} 张微调已更新，等你确认。</strong>点开照片看看，满意就点「满意」，还想改可以继续说明。${revLocked() && pend ? `<br>另外 ${pend} 张摄影师还在处理。` : ''}`; }
-    else if (revLocked() && pend) { n.classList.add('done'); n.innerHTML = `✓ 已提交 <strong>${pend}</strong> 张微调，等待摄影师处理。`; }
-    else if (revs.size && !pend) n.innerHTML = head + '微调都确认好了，谢谢你 ♡';
-    else n.innerHTML = head + '哪张还想再调整，点照片上的 ✎「需要微调」并写下想改的地方，最后点底部「提交微调」。';
+    const head = G.delivered_at ? L('<strong>成片已交付 ✨</strong> 点右上角「下载」可以一次拿到全部。') + '<br>' : '';
+    if (wait) { n.classList.add('done'); n.innerHTML = L('<strong>{n} 张微调已更新，等你确认。</strong>点开照片看看，满意就点「满意」，还想改可以继续说明。', { n: wait }) + (revLocked() && pend ? '<br>' + L('另外 {n} 张摄影师还在处理。', { n: pend }) : ''); }
+    else if (revLocked() && pend) { n.classList.add('done'); n.innerHTML = L('✓ 已提交 <strong>{n}</strong> 张微调，等待摄影师处理。', { n: pend }); }
+    else if (revs.size && !pend) n.innerHTML = head + L('微调都确认好了，谢谢你 ♡');
+    else n.innerHTML = head + L('哪张还想再调整，点照片上的 ✎「需要微调」并写下想改的地方，最后点底部「提交微调」。');
     return;
   }
   if (!proofing) { n.innerHTML = ''; return; }
   if (isGuest()) {
-    n.innerHTML = G.submitted_at ? '主客户已经提交选片，谢谢你的推荐 ♡' : !G.can.select ? '' : '点击照片上的 ♡ 推荐你喜欢的照片，打开大图可以留言。<br>主客户会看到你的推荐，最后由对方决定选哪些。';
+    n.innerHTML = G.submitted_at ? L('主客户已经提交选片，谢谢你的推荐 ♡') : !G.can.select ? '' : L('点击照片上的 ♡ 推荐你喜欢的照片，打开大图可以留言。<br>主客户会看到你的推荐，最后由对方决定选哪些。');
     return;
   }
-  if (tab === 'suggested' && !G.submitted_at) { n.innerHTML = '这些是亲友推荐的照片，还没有算进你的选片。<br>喜欢的话点 ♡ 采纳，才会加入「我的选片」。'; return; }
-  if (!G.can.select && !G.submitted_at) { n.innerHTML = '选片目前没有开放，如需选片请联系摄影师。'; return; }
+  if (tab === 'suggested' && !G.submitted_at) { n.innerHTML = L('这些是亲友推荐的照片，还没有算进你的选片。<br>喜欢的话点 ♡ 采纳，才会加入「我的选片」。'); return; }
+  if (!G.can.select && !G.submitted_at) { n.innerHTML = L('选片目前没有开放，如需选片请联系摄影师。'); return; }
   if (G.submitted_at) {
     n.classList.add('done');
-    n.innerHTML = `✓ 已于 ${fmtTime(G.submitted_at)} 提交 <strong>${favs.size}</strong> 张选片${round > 1 ? `（第 ${round} 次）` : ''}，${G.delivered_at ? '成片已交付，请看「精修」。' : G.selection_locked_at ? '摄影师正在为你精修。' : '等待摄影师处理。'}`
-      + (G.selection_locked_at || !G.can.select ? '<br>如需修改请联系摄影师。' : G.change_requested_at ? '<br>已申请修改，等摄影师解锁后就能重新选。' : '<br><button class="btn small" id="askChange" style="margin-top:10px;min-height:44px">申请修改选片</button>');
+    n.innerHTML = L(round > 1 ? '✓ 已于 {time} 提交 <strong>{n}</strong> 张选片（第 {round} 次）。' : '✓ 已于 {time} 提交 <strong>{n}</strong> 张选片。', { time: fmtTime(G.submitted_at), n: favs.size, round })
+      + L(G.delivered_at ? '成片已交付，请看「精修」。' : G.selection_locked_at ? '摄影师正在为你精修。' : '等待摄影师处理。')
+      + '<br>' + (G.selection_locked_at || !G.can.select ? L('如需修改请联系摄影师。') : G.change_requested_at ? L('已申请修改，等摄影师解锁后就能重新选。') : `<button class="btn small" id="askChange" style="margin-top:10px;min-height:44px">${L('申请修改选片')}</button>`);
     if ($('askChange')) $('askChange').onclick = askChange;
   } else {
-    n.innerHTML = `${round ? '<strong>选片已解锁，可以修改了。</strong>改好后记得再提交一次。<br>' : ''}点击照片上的 ♡ 挑选要精修的照片${G.select_limit ? `（共可选 <strong>${G.select_limit}</strong> 张）` : ''}，<br>打开大图后可以给摄影师留下修图备注；还在犹豫的先标「备选」。选好后点击底部「提交选片」。`;
+    n.innerHTML = (round ? L('<strong>选片已解锁，可以修改了。</strong>改好后记得再提交一次。') + '<br>' : '')
+      + (G.select_limit ? L('点击照片上的 ♡ 挑选要精修的照片（共可选 <strong>{n}</strong> 张），', { n: G.select_limit }) : L('点击照片上的 ♡ 挑选要精修的照片，'))
+      + '<br>' + L('打开大图后可以给摄影师留下修图备注；还在犹豫的先标「备选」。选好后点击底部「提交选片」。');
   }
 }
 
@@ -462,9 +588,9 @@ function renderFilters() {
   if (!list.some(([k]) => k === filter)) filter = 'all';
   const out = all.filter(FILTERS.find(([k]) => k === filter)[2]), left = box.scrollLeft;
   box.innerHTML = picking
-    ? `<button data-go ${picking.length < 2 ? 'disabled' : ''} class="on">比较这 ${picking.length} 张</button><button data-stop>取消</button><span class="res">点 2 到 4 张照片</span>`
-    : list.map(([k, t, f]) => `<button data-f="${k}" class="${k === filter ? 'on' : ''}" aria-pressed="${k === filter}">${t} ${all.filter(f).length}</button>`).join('') + (out.length > 1 ? '<button data-pick>并排比较</button>' : '') + `<span class="res">显示 ${out.length} 张</span>`;
-  box.scrollLeft = left;
+    ? `<button data-go ${picking.length < 2 ? 'disabled' : ''} class="on">${L('比较这 {n} 张', { n: picking.length })}</button><button data-stop>${L('取消')}</button><span class="res">${L('点 2 到 4 张照片')}</span>`
+    : list.map(([k, t, f]) => `<button data-f="${k}" class="${k === filter ? 'on' : ''}" aria-pressed="${k === filter}">${L(t)} ${all.filter(f).length}</button>`).join('') + (out.length > 1 ? `<button data-pick>${L('并排比较')}</button>` : '') + `<span class="res">${L('显示 {n} 张', { n: out.length })}</span>`;
+  box.scrollLeft = left; fades(box);
   box.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { filter = b.dataset.f; renderGrid(); });
   if (box.querySelector('[data-pick]')) box.querySelector('[data-pick]').onclick = () => { picking = []; renderGrid(); };
   if (picking) { box.querySelector('[data-stop]').onclick = () => { picking = null; renderGrid(); }; box.querySelector('[data-go]').onclick = () => { const ids = picking; picking = null; renderGrid(); openCmp(photos.filter((p) => ids.includes(p.id)), 0, ids.length, true); }; }
@@ -502,8 +628,8 @@ function renderGrid() {
       ${pn >= 0 ? `<span class="pickn">${pn + 1}</span>` : ''}
       <div class="acts">
         ${canDl(p) ? `<a class="dl" href="/i/${gid}/${p.id}/full" download title="${dlTitle(p)}" aria-label="${dlTitle(p)}" onclick="event.stopPropagation()"><svg class="icon"><use href="#i-download"/></svg></a>` : ''}
-        ${canRev(p) ? `<button class="rb ${revOn ? 'rev-on' : ''}" title="需要微调" aria-label="需要微调"><svg class="icon"><use href="#i-pen"/></svg></button>` : ''}
-        ${canHeart ? `<button class="hb ${on ? 'heart-on' : ''}" title="选这张" aria-label="${on ? '取消选择' : '选这张'}"><svg class="icon heart"><use href="#i-heart"/></svg></button>` : ''}
+        ${canRev(p) ? `<button class="rb ${revOn ? 'rev-on' : ''}" title="${L('需要微调')}" aria-label="${L('需要微调')}"><svg class="icon"><use href="#i-pen"/></svg></button>` : ''}
+        ${canHeart ? `<button class="hb ${on ? 'heart-on' : ''}" title="${L('选这张')}" aria-label="${L('选这张')}" aria-pressed="${on}"><svg class="icon heart"><use href="#i-heart"/></svg></button>` : ''}
       </div>
     </div>`;
   };
@@ -522,8 +648,8 @@ function renderGrid() {
   };
   // 「全部照片」按文件夹分段，长页面比较容易找
   const rows = view.map((p, i) => [p, i]);
-  const secs = tab === 'original' && folders.length ? [...folders.map((f) => [f.name, rows.filter(([p]) => p.folder_id === f.id)]), ['其他', rows.filter(([p]) => !p.folder_id)]].filter(([, l]) => l.length) : [];
-  grid.innerHTML = secs.length > 1 ? secs.map(([name, l]) => `<h2 class="sec">${esc(name)}<small>${l.length} 张</small></h2>${block(l)}`).join('') : block(rows);
+  const secs = tab === 'original' && folders.length ? [...folders.map((f) => [f.name, rows.filter(([p]) => p.folder_id === f.id)]), [L('其他'), rows.filter(([p]) => !p.folder_id)]].filter(([, l]) => l.length) : [];
+  grid.innerHTML = secs.length > 1 ? secs.map(([name, l]) => `<h2 class="sec">${esc(name)}<small>${L('{n} 张', { n: l.length })}</small></h2>${block(l)}`).join('') : block(rows);
   grid.querySelectorAll('.tile').forEach((t) => {
     const i = +t.dataset.i;
     t.onclick = () => {
@@ -540,14 +666,14 @@ function renderGrid() {
   });
   const empty = $('empty');
   empty.classList.toggle('hidden', view.length > 0);
-  empty.textContent = filter !== 'all' ? '没有符合的照片' : tab === 'favorites' ? '还没有选择照片 — 点击照片上的 ♡ 开始挑选' : '照片即将上传，敬请期待';
+  empty.textContent = L(filter !== 'all' ? '没有符合的照片' : tab === 'favorites' ? '还没有选择照片 — 点击照片上的 ♡ 开始挑选' : '照片即将上传，敬请期待');
 }
 
 const tags = (p) => {
-  const m = markOf(p), top = revTag(p) || (replied(p) ? '<span class="rev-tag wait">摄影师有回复</span>' : m === 'maybe' ? '<span class="rev-tag wait">备选</span>' : m === 'no' ? '<span class="rev-tag">已排除</span>' : sugTag(p));
-  return (favs.get(p.id) ? '<span class="note-dot">有备注</span>' : '') + top;
+  const m = markOf(p), top = revTag(p) || (replied(p) ? `<span class="rev-tag wait">${L('摄影师有回复')}</span>` : m === 'maybe' ? `<span class="rev-tag wait">${L('备选')}</span>` : m === 'no' ? `<span class="rev-tag">${L('已排除')}</span>` : sugTag(p));
+  return (favs.get(p.id) ? `<span class="note-dot">${L('有备注')}</span>` : '') + top;
 };
-const sugTag = (p) => (sugs.has(p.id) ? `<span class="rev-tag">${esc([...new Set(sugs.get(p.id).map((x) => x.name))].join('、'))}推荐</span>` : '');
+const sugTag = (p) => (sugs.has(p.id) ? `<span class="rev-tag">${esc(L('{name}推荐', { name: [...new Set(sugs.get(p.id).map((x) => x.name))].join(en ? ', ' : '、') }))}</span>` : '');
 function renderSelbar() {
   const revShow = tab === 'retouched' && proofOn() && !revLocked() && revPending().length > 0;
   $('revbar').classList.toggle('hidden', !revShow);
@@ -555,18 +681,19 @@ function renderSelbar() {
   const show = !revShow && tab !== 'retouched' && G.can.select && byset('original').length > 0 && !G.submitted_at;
   $('selbar').classList.toggle('hidden', !show);
   $('selCount').textContent = favs.size;
-  $('selWord').textContent = isGuest() ? '已推荐' : '已选';
-  $('viewSel').textContent = isGuest() ? '查看我推荐的' : '查看已选';
+  $('selWord').textContent = L(isGuest() ? '已推荐' : '已选');
+  $('viewSel').textContent = L(isGuest() ? '查看我推荐的' : '查看已选');
   $('submitSel').classList.toggle('hidden', isGuest());
-  $('selLimit').textContent = G.select_limit && !isGuest() ? ` / ${G.select_limit} 张` : ' 张';
+  $('selLimit').textContent = G.select_limit && !isGuest() ? L(' / {n} 张', { n: G.select_limit }) : L(' 张');
   $('submitSel').disabled = favs.size === 0;
   // 进度环：离上限还差几张
   const ring = G.select_limit && !isGuest(), left = G.select_limit - favs.size;
   $('selRing').classList.toggle('hidden', !ring);
-  if (ring) { $('selRing').style.setProperty('--p', Math.min(100, favs.size / G.select_limit * 100)); $('selRing').firstElementChild.textContent = left > 0 ? left : '✓'; $('selRing').setAttribute('aria-label', left > 0 ? `还可以选 ${left} 张` : '已选满'); $('selRing').title = left > 0 ? `还可以选 ${left} 张` : '已选满'; }
+  const tip = left > 0 ? L('还可以选 {n} 张', { n: left }) : L('已选满');
+  if (ring) { $('selRing').style.setProperty('--p', Math.min(100, favs.size / G.select_limit * 100)); $('selRing').firstElementChild.textContent = left > 0 ? left : '✓'; $('selRing').setAttribute('aria-label', tip); $('selRing').title = tip; }
 }
 // ---------- 弹窗 ----------
-function ask(title, html) { $('askTitle').textContent = title; $('askBody').innerHTML = html; if (!$('askDlg').open) $('askDlg').showModal(); }
+function ask(title, html) { $('askTitle').textContent = L(title); $('askBody').innerHTML = html; if (!$('askDlg').open) $('askDlg').showModal(); }
 $('askClose').onclick = () => $('askDlg').close();
 async function send(btn, fn) {
   btn.disabled = true;
@@ -575,9 +702,9 @@ async function send(btn, fn) {
 $('submitRev').onclick = async () => {
   if (!await saveNote() || !await flushDrafts()) return toast('有备注还没保存成功，请检查网络后再提交');
   const list = revPending(), noNote = list.filter((r) => !(r.note || '').trim()).length;
-  ask('提交微调', `<ul class="facts"><li><span>需要微调</span><b>${list.length} 张</b></li><li><span>写了说明</span><b>${list.length - noNote} 张</b></li></ul>
-    ${noNote ? `<p class="hot">有 ${noNote} 张没有写说明，摄影师可能不知道要改哪里。</p>` : ''}<p class="meta" style="margin:0 0 14px">提交后要等摄影师处理，这段时间不能再增减。</p>
-    <button class="btn solid" id="askGo">提交这 ${list.length} 张</button><button class="btn ghost" id="askBack" style="margin-top:8px">再看看</button>`);
+  ask('提交微调', `<ul class="facts"><li><span>${L('需要微调')}</span><b>${L('{n} 张', { n: list.length })}</b></li><li><span>${L('写了说明')}</span><b>${L('{n} 张', { n: list.length - noNote })}</b></li></ul>
+    ${noNote ? `<p class="hot">${L('有 {n} 张没有写说明，摄影师可能不知道要改哪里。', { n: noNote })}</p>` : ''}<p class="meta" style="margin:0 0 14px">${L('提交后要等摄影师处理，这段时间不能再增减。')}</p>
+    <button class="btn solid" id="askGo">${L('提交这 {n} 张', { n: list.length })}</button><button class="btn ghost" id="askBack" style="margin-top:8px">${L('再看看')}</button>`);
   $('askBack').onclick = () => $('askDlg').close();
   $('askGo').onclick = (e) => send(e.target, async () => { await api('POST', `/api/g/${gid}/revisions/submit`, { count: list.length }); toast('已提交，等待摄影师处理'); await load(); scrollTo(0, topY()); });
 };
@@ -586,17 +713,17 @@ $('submitSel').onclick = async () => {
   if (!await saveNote() || !await flushDrafts()) return toast('有备注还没保存成功，请检查网络后再提交');
   const n = favs.size, left = G.select_limit ? G.select_limit - n : 0, maybe = [...marks.values()].filter((m) => m.mark === 'maybe').length;
   const names = new Map(folders.map((f) => [f.id, f.name])), per = new Map();
-  for (const p of photos) if (favs.has(p.id)) { const k = names.get(p.folder_id) || '其他'; per.set(k, (per.get(k) || 0) + 1); }
-  ask('提交选片', `${left > 0 ? `<p class="hot">还可以再选 <b>${left}</b> 张</p>` : ''}
-    <ul class="facts"><li><span>已选</span><b>${n}${G.select_limit ? ' / ' + G.select_limit : ''} 张</b></li><li><span>写了备注</span><b>${[...favs.values()].filter(Boolean).length} 张</b></li>
-    ${folders.length ? `<li><span>来自</span><span style="text-align:right">${[...per].map(([k, c]) => `${esc(k)} ${c} 张`).join('、')}</span></li>` : ''}${maybe ? `<li><span>备选（不会提交）</span><b>${maybe} 张</b></li>` : ''}</ul>
-    <p class="meta" style="margin:0 0 14px">提交后不能直接修改。想改的话可以申请，由摄影师解锁。</p>
-    <button class="btn solid" id="askGo">${left > 0 ? `就提交这 ${n} 张` : `提交这 ${n} 张`}</button><button class="btn ghost" id="askBack" style="margin-top:8px">${left > 0 ? '继续选' : '再看看'}</button>`);
+  for (const p of photos) if (favs.has(p.id)) { const k = names.get(p.folder_id) || L('其他'); per.set(k, (per.get(k) || 0) + 1); }
+  ask('提交选片', `${left > 0 ? `<p class="hot">${L('还可以再选 <b>{n}</b> 张', { n: left })}</p>` : ''}
+    <ul class="facts"><li><span>${L('已选')}</span><b>${n}${G.select_limit ? L(' / {n} 张', { n: G.select_limit }) : L(' 张')}</b></li><li><span>${L('写了备注')}</span><b>${L('{n} 张', { n: [...favs.values()].filter(Boolean).length })}</b></li>
+    ${folders.length ? `<li><span>${L('来自')}</span><span style="text-align:right">${[...per].map(([k, c]) => `${esc(k)} ${L('{n} 张', { n: c })}`).join(en ? ', ' : '、')}</span></li>` : ''}${maybe ? `<li><span>${L('备选（不会提交）')}</span><b>${L('{n} 张', { n: maybe })}</b></li>` : ''}</ul>
+    <p class="meta" style="margin:0 0 14px">${L('提交后不能直接修改。想改的话可以申请，由摄影师解锁。')}</p>
+    <button class="btn solid" id="askGo">${L(left > 0 ? '就提交这 {n} 张' : '提交这 {n} 张', { n })}</button><button class="btn ghost" id="askBack" style="margin-top:8px">${L(left > 0 ? '继续选' : '再看看')}</button>`);
   $('askBack').onclick = () => $('askDlg').close();
   $('askGo').onclick = (e) => send(e.target, async () => { await api('POST', `/api/g/${gid}/submit`, { count: n }); toast('已提交，等待摄影师处理'); await load(); scrollTo(0, topY()); });
 };
 function askChange() {
-  ask('申请修改选片', `<label for="askText">想改什么？（可选）</label><textarea id="askText" maxlength="1000" placeholder="例如：想把第 3 张换成另一张"></textarea><button class="btn solid" id="askGo">送出申请</button>`);
+  ask('申请修改选片', `<label for="askText">${L('想改什么？（可选）')}</label><textarea id="askText" maxlength="1000" placeholder="${L('例如：想把第 3 张换成另一张')}"></textarea><button class="btn solid" id="askGo">${L('送出申请')}</button>`);
   $('askGo').onclick = (e) => send(e.target, async () => { await api('POST', `/api/g/${gid}/change-request`, { note: $('askText').value }); toast('已通知摄影师'); await load(); });
 }
 
@@ -604,8 +731,9 @@ function askChange() {
 function renderDownloads() { $('dlBtn').classList.toggle('hidden', !G.can.original && !G.can.retouched); }
 const fmtSize = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB');
 // 按 20 Mbps 估算
-const fmtWait = (b) => { const m = b * 8 / 20e6 / 60; return m < 1 ? '不到 1 分钟' : `约 ${Math.ceil(m)} 分钟`; };
+const fmtWait = (b) => { const m = b * 8 / 20e6 / 60; return m < 1 ? L('不到 1 分钟') : L('约 {n} 分钟', { n: Math.ceil(m) }); };
 const SCOPE_NOTE = { retouched: '只有精修完成的照片', original: '调好色、没有精修的照片', favorites: '你选片时挑的原片（没有精修）', all: '两种都有，分开放在不同文件夹' };
+const dlLabel = (x) => (x.scope.startsWith('folder:') ? x.label : L(x.label)); // 文件夹是摄影师取的名字，不翻译
 let dlTimer = null;
 $('dlBtn').onclick = openDownloads;
 $('dlClose').onclick = () => $('dlDlg').close();
@@ -617,20 +745,20 @@ async function openDownloads() {
   // 主按钮：有精修就是全部成片，否则是全部照片
   const main = list.find((x) => x.scope === 'retouched') || list.find((x) => x.scope === 'original') || list[0];
   const rest = list.filter((x) => x !== main);
-  const info = (x) => `${x.count} 张 · 约 ${fmtSize(x.bytes)}`;
-  $('dlTitle').textContent = '下载照片';
-  $('dlBody').innerHTML = `<button class="btn solid" data-s="0">${main.scope === 'retouched' ? '下载全部成片' : '下载全部照片'}</button>
-    <p class="meta">${esc(main.label)} ${info(main)} · 预计${fmtWait(main.bytes)}<br>${SCOPE_NOTE[main.scope] || ''}</p>
-    ${rest.length ? `<div class="dlmore">${rest.map((x, i) => `<button data-s="${i + 1}"><span>${x.scope.startsWith('folder:') ? `文件夹「${esc(x.label)}」` : x.scope === 'favorites' ? '我选的照片' : esc(x.label)}<br><small>${SCOPE_NOTE[x.scope] || '调色原片'}</small></span><small>${info(x)}</small></button>`).join('')}</div>` : ''}`;
+  const info = (x) => L('{n} 张 · 约 {size}', { n: x.count, size: fmtSize(x.bytes) });
+  $('dlTitle').textContent = L('下载照片');
+  $('dlBody').innerHTML = `<button class="btn solid" data-s="0">${L(main.scope === 'retouched' ? '下载全部成片' : '下载全部照片')}</button>
+    <p class="meta">${esc(dlLabel(main))} ${info(main)} · ${L('预计{time}', { time: fmtWait(main.bytes) })}<br>${L(SCOPE_NOTE[main.scope] || '')}</p>
+    ${rest.length ? `<div class="dlmore">${rest.map((x, i) => `<button data-s="${i + 1}"><span>${x.scope.startsWith('folder:') ? L('文件夹「{name}」', { name: esc(x.label) }) : x.scope === 'favorites' ? L('我选的照片') : esc(dlLabel(x))}<br><small>${L(SCOPE_NOTE[x.scope] || '调色原片')}</small></span><small>${info(x)}</small></button>`).join('')}</div>` : ''}`;
   const all = [main, ...rest];
   $('dlBody').querySelectorAll('[data-s]').forEach((b) => b.onclick = () => confirmDownload(all[+b.dataset.s]));
   if (!$('dlDlg').open) $('dlDlg').showModal();
 }
 function confirmDownload(x) {
   const big = x.bytes > 100e6;
-  $('dlTitle').textContent = x.label;
-  $('dlBody').innerHTML = `<p style="margin-top:0">${x.count} 张，约 <b>${fmtSize(x.bytes)}</b>，预计${fmtWait(x.bytes)}。${big ? '<br>建议连接 Wi-Fi，下载期间不要关闭页面。' : ''}${x.parts > 1 ? `<br>会分成 ${x.parts} 个 ZIP，哪个失败就重新下载哪个。` : ''}</p>
-    <button class="btn solid" id="dlGo">开始下载</button><button class="btn ghost" id="dlBack" style="margin-top:8px">返回</button>`;
+  $('dlTitle').textContent = dlLabel(x);
+  $('dlBody').innerHTML = `<p style="margin-top:0">${L('{n} 张，约 <b>{size}</b>，预计{time}。', { n: x.count, size: fmtSize(x.bytes), time: fmtWait(x.bytes) })}${big ? '<br>' + L('建议连接 Wi-Fi，下载期间不要关闭页面。') : ''}${x.parts > 1 ? '<br>' + L('会分成 {n} 个 ZIP，哪个失败就重新下载哪个。', { n: x.parts }) : ''}</p>
+    <button class="btn solid" id="dlGo">${L('开始下载')}</button><button class="btn ghost" id="dlBack" style="margin-top:8px">${L('返回')}</button>`;
   $('dlBack').onclick = openDownloads;
   $('dlGo').onclick = async () => {
     $('dlGo').disabled = true;
@@ -644,20 +772,20 @@ function showJob(job, x, first) {
   clearTimeout(dlTimer);
   const next = (ms) => { dlTimer = setTimeout(async () => { try { showJob(await api('GET', `/api/g/${gid}/downloads/${job.id}`), x); } catch (e) { if (e.status) { $('dlBody').textContent = e.message; } else next(4000); } }, ms); };
   if (job.status === 'preparing') {
-    $('dlBody').innerHTML = `<div>准备中…</div><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="${job.file_count}" aria-valuenow="${job.prepared}"><i style="width:${job.prepared / job.file_count * 100}%"></i></div><p class="meta">正在打包 ${job.prepared} / ${job.file_count} 张</p>`;
+    $('dlBody').innerHTML = `<div>${L('准备中…')}</div><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="${job.file_count}" aria-valuenow="${job.prepared}"><i style="width:${job.prepared / job.file_count * 100}%"></i></div><p class="meta">${L('正在打包 {a} / {b} 张', { a: job.prepared, b: job.file_count })}</p>`;
     return next(800);
   }
   if (job.status === 'failed' || job.status === 'expired') {
-    $('dlBody').innerHTML = `<p style="margin-top:0">${job.status === 'failed' ? '打包没有成功。' : '这次的下载已过期。'}</p><button class="btn solid" id="dlRetry">重新下载</button>`;
+    $('dlBody').innerHTML = `<p style="margin-top:0">${L(job.status === 'failed' ? '打包没有成功。' : '这次的下载已过期。')}</p><button class="btn solid" id="dlRetry">${L('重新下载')}</button>`;
     $('dlRetry').onclick = () => confirmDownload(x);
     return;
   }
   const one = job.parts.length === 1, key = (p) => job.id + p.idx;
   if (one && !started.has(key(job.parts[0]))) { started.add(key(job.parts[0])); saveFile(job, 0); }
-  $('dlBody').innerHTML = `<p style="margin-top:0">${job.status === 'done' ? '✓ 全部已发送到你的设备。' : one ? '下载已经开始，进度请看浏览器的下载列表。' : '打包好了，请逐个下载：'}</p>
-    ${job.parts.map((p) => `<div class="part"><span>${one ? 'ZIP 文件' : `第 ${p.idx + 1} 个`}<br><small class="meta">${p.file_count} 张 · ${fmtSize(p.bytes)}${p.sent ? ' · <span class="ok">已发送</span>' : started.has(key(p)) ? ' · 下载中' : ''}</small></span>
-      <button class="btn small ${started.has(key(p)) ? '' : 'solid'}" data-p="${p.idx}">${started.has(key(p)) ? '重新下载' : '下载'}</button></div>`).join('')}
-    <p class="meta">24 小时内可以回来继续下载。iPhone 会存到「文件」App 的「下载」里，点一下 ZIP 就能解开。</p>`;
+  $('dlBody').innerHTML = `<p style="margin-top:0">${L(job.status === 'done' ? '✓ 全部已发送到你的设备。' : one ? '下载已经开始，进度请看浏览器的下载列表。' : '打包好了，请逐个下载：')}</p>
+    ${job.parts.map((p) => `<div class="part"><span>${one ? L('ZIP 文件') : L('第 {i} 个', { i: p.idx + 1 })}<br><small class="meta">${L('{n} 张', { n: p.file_count })} · ${fmtSize(p.bytes)}${p.sent ? ` · <span class="ok">${L('已发送')}</span>` : started.has(key(p)) ? ' · ' + L('下载中') : ''}</small></span>
+      <button class="btn small ${started.has(key(p)) ? '' : 'solid'}" data-p="${p.idx}">${L(started.has(key(p)) ? '重新下载' : '下载')}</button></div>`).join('')}
+    <p class="meta">${L('24 小时内可以回来继续下载。iPhone 会存到「文件」App 的「下载」里，点一下 ZIP 就能解开。')}</p>`;
   $('dlBody').querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { started.add(job.id + b.dataset.p); saveFile(job, b.dataset.p); showJob(job, x); });
   if (job.status !== 'done') next(3000);
 }
@@ -689,7 +817,7 @@ function marked(p) {
   if (cur >= 0) updateLb();
   if (cmp) renderCmp();
 }
-const markBtns = (p) => [['yes', '确定'], ['maybe', '备选'], ['no', '排除']].map(([k, t]) => `<button data-m="${k}" class="${markOf(p) === k ? 'on' : ''}" aria-pressed="${markOf(p) === k}">${k === 'yes' ? '♡ ' : ''}${t}</button>`).join('');
+const markBtns = (p) => [['yes', '确定'], ['maybe', '备选'], ['no', '排除']].map(([k, t]) => `<button data-m="${k}" class="${markOf(p) === k ? 'on' : ''}" aria-pressed="${markOf(p) === k}">${k === 'yes' ? '♡ ' : ''}${L(t)}</button>`).join('');
 const bindMarks = (box, p) => box.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => setMark(p, markOf(p) === b.dataset.m ? null : b.dataset.m));
 
 // ---------- 并排比较 ----------
@@ -705,7 +833,7 @@ function renderCmp() {
   $('cmpGrid').innerHTML = show.map((p, i) => `<figure data-i="${i}"><img src="${img(p, 'web')}" alt="${esc(p.filename)}"><div class="marks">${canMark(p) ? markBtns(p) : ''}</div></figure>`).join('');
   $('cmpGrid').querySelectorAll('figure').forEach((f) => bindMarks(f, show[+f.dataset.i]));
   $('cmpPos').textContent = `${at + 1}–${at + show.length} / ${list.length}`;
-  $('cmpN').textContent = n === 2 ? '看 4 张' : '看 2 张';
+  $('cmpN').textContent = L(n === 2 ? '看 4 张' : '看 2 张');
   $('cmpN').classList.toggle('hidden', !!fixed || list.length < 3);
   $('cmpPrev').disabled = at === 0; $('cmpNext').disabled = at + n >= list.length;
   for (const b of ['cmpPrev', 'cmpNext']) $(b).style.visibility = fixed ? 'hidden' : '';
@@ -737,7 +865,7 @@ function updateTile(p) {
   const t = $('grid').querySelector(`.tile[data-i="${i}"]`); if (!t) return;
   const on = favs.has(p.id);
   t.classList.toggle('heart-on', on);
-  t.querySelector('.hb')?.classList.toggle('heart-on', on);
+  t.querySelector('.hb')?.classList.toggle('heart-on', on); t.querySelector('.hb')?.setAttribute('aria-pressed', on);
   t.classList.toggle('out', markOf(p) === 'no' && filter !== 'no');
   t.querySelector('.tags').innerHTML = tags(p);
   if (canRev(p)) {
@@ -771,7 +899,7 @@ function updateLb() {
   const rv = canRev(p) ? revs.get(p.id) : null, revOn = !!rv && !rv.done_at;
   $('lbRev').classList.toggle('hidden', !canRev(p));
   $('lbRev').classList.toggle('rev-on', revOn);
-  $('lbHeart').classList.toggle('heart-on', favs.has(p.id));
+  $('lbHeart').classList.toggle('heart-on', favs.has(p.id)); $('lbHeart').setAttribute('aria-pressed', favs.has(p.id)); $('lbRev').setAttribute('aria-pressed', revOn);
   $('lbDl').classList.toggle('hidden', !canDl(p));
   $('lbDl').href = `/i/${gid}/${p.id}/full`; $('lbDl').title = dlTitle(p); $('lbDl').setAttribute('aria-label', dlTitle(p)); $('lbDl').setAttribute('download', '');
   $('lbCmp').classList.toggle('hidden', !canMark(p) || view.length < 2);
@@ -787,21 +915,21 @@ function updateLb() {
     state(draft != null && draft !== saved ? '上次有一段没保存成功的内容，已经帮你留着' : '');
     if (draft != null && draft !== saved) setTimeout(saveNote, 50);
   }
-  note.placeholder = rev ? '想怎么微调？例如：脸再亮一点、手臂修细一点、背景的路人修掉……' : isGuest() ? '想说的话（可选），例如：这张笑得最自然' : '给摄影师的精修备注（可选），例如：帮我修一下手臂、换个天空……';
+  note.placeholder = L(rev ? '想怎么微调？例如：脸再亮一点、手臂修细一点、背景的路人修掉……' : isGuest() ? '想说的话（可选），例如：这张笑得最自然' : '给摄影师的精修备注（可选），例如：帮我修一下手臂、换个天空……');
   note.dataset.kind = kind; note.dataset.pid = p.id;
   renderChat(p);
-  $('lbSug').textContent = (sugs.get(p.id) || []).map((x) => `${x.name}推荐${x.note ? '：' + x.note : ''}`).join('　');
+  $('lbSug').textContent = (sugs.get(p.id) || []).map((x) => L('{name}推荐', { name: x.name }) + (x.note ? (en ? ': ' : '：') + x.note : '')).join('　');
   [view[cur - 1], view[cur + 1]].forEach((n) => { if (n) new Image().src = img(n, 'web'); });
 }
 // 和摄影师的对话 + 对更新后成片的回应
 function renderChat(p) {
   const list = msgs.get(p.id) || [], rv = canRev(p) ? revs.get(p.id) : null, act = $('lbAct');
   const sent = canRev(p) ? revLocked() || rv?.done_at : G.submitted_at, pend = noteOf(canRev(p) ? 'rev' : 'fav', p.id);
-  $('lbChat').innerHTML = list.map((m) => (m.role === 'system' ? `<div style="color:var(--muted)">${esc(m.body)}<small>${esc(m.time)}</small></div>` : `<div><b>${m.role === 'admin' ? '摄影师' : '我'}</b><small>${esc(m.time)}</small><br>${esc(m.body)}</div>`)).join('')
-    || (sent && pend ? `<div><b>我</b><br>${esc(pend)}</div>` : '');
+  $('lbChat').innerHTML = list.map((m) => (m.role === 'system' ? `<div style="color:var(--muted)">${esc(L(m.body))}<small>${esc(m.time)}</small></div>` : `<div><b>${L(m.role === 'admin' ? '摄影师' : '我')}</b><small>${esc(m.time)}</small><br>${esc(m.body)}</div>`)).join('')
+    || (sent && pend ? `<div><b>${L('我')}</b><br>${esc(pend)}</div>` : '');
   $('lbChat').scrollTop = 1e6;
   act.innerHTML = '';
-  const add = (text, solid, fn) => { const b = Object.assign(document.createElement('button'), { className: 'btn small' + (solid ? ' solid' : ''), textContent: text, onclick: fn }); act.append(b); };
+  const add = (text, solid, fn) => { const b = Object.assign(document.createElement('button'), { className: 'btn small' + (solid ? ' solid' : ''), textContent: L(text), onclick: fn }); act.append(b); };
   if (G.role === 'admin') return;
   if (rv && (rv.status === 'updated' || rv.status === 'declined')) {
     add(rv.status === 'updated' ? '满意 ✓' : '好的，就这样 ✓', true, async (e) => { e.target.disabled = true; try { await api('POST', `/api/g/${gid}/revisions/${p.id}/confirm`); toast('已确认，谢谢 ♡'); await sync(p); } catch (x) { e.target.disabled = false; toast(x.message); } });
@@ -809,7 +937,7 @@ function renderChat(p) {
   } else if (list.some((m) => m.role === 'admin') && sent) add('回复摄影师', false, () => write('回复摄影师', '写下你的回复', (body) => api('POST', `/api/g/${gid}/messages`, { photo_id: p.id, body }), p));
 }
 function write(title, label, fn, p) {
-  ask(title, `<label for="askText">${label}</label><textarea id="askText" maxlength="1000"></textarea><button class="btn solid" id="askGo">送出</button>`);
+  ask(title, `<label for="askText">${L(label)}</label><textarea id="askText" maxlength="1000"></textarea><button class="btn solid" id="askGo">${L('送出')}</button>`);
   $('askText').focus();
   $('askGo').onclick = (e) => { const body = $('askText').value.trim(); if (!body) return $('askText').focus(); send(e.target, async () => { await fn(body); toast('已送出'); await sync(p); }); };
 }
@@ -830,8 +958,8 @@ const readDraft = (kind, pid) => { try { return localStorage.getItem(draftKey(ki
 const keepDraft = (kind, pid, v) => { try { localStorage.setItem(draftKey(kind, pid), v); } catch {} };
 const dropDraft = (kind, pid) => { try { localStorage.removeItem(draftKey(kind, pid)); } catch {} };
 function state(text, bad) {
-  const el = $('lbState'); el.textContent = text; el.classList.toggle('bad', !!bad);
-  if (bad) { const b = Object.assign(document.createElement('button'), { textContent: '重试', onclick: saveNote }); el.append(b); }
+  const el = $('lbState'); el.textContent = L(text); el.classList.toggle('bad', !!bad);
+  if (bad) { const b = Object.assign(document.createElement('button'), { textContent: L('重试'), onclick: saveNote }); el.append(b); }
 }
 let noteTimer = null, saving = Promise.resolve(true);
 // 一次只送一个请求，先写的先到；返回 false 表示没有保存成功
@@ -848,7 +976,7 @@ function saveNote() {
       await api('PUT', `/api/g/${gid}/${kind === 'rev' ? 'revisions' : 'favorites'}/${pid}`, { note: value });
       if (kind === 'rev') { if (revs.has(pid)) revs.get(pid).note = value; } else if (favs.has(pid)) favs.set(pid, value);
       if (readDraft(kind, pid) === value) dropDraft(kind, pid);
-      if (here()) state(`已保存 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`);
+      if (here()) state(L('已保存 {time}', { time: new Date().toLocaleTimeString(en ? 'en-GB' : 'zh-CN', { hour: '2-digit', minute: '2-digit' }) }));
       updateTile(photos.find((p) => p.id === pid));
       return true;
     } catch (e) {
@@ -898,9 +1026,11 @@ $('lbStage').addEventListener('touchend', (e) => {
   const dx = e.changedTouches[0].clientX - tx; tx = null;
   if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
 });
-new IntersectionObserver(([e]) => document.body.classList.toggle('at-hero', e.intersectionRatio > 0.5 && ['center', 'left', 'split'].includes(G?.cover_style || 'center')), { threshold: [0, 0.5, 1] }).observe($('hero'));
+// 还停在封面时先不出现底部的选片栏
+function atHero() { document.body.classList.toggle('at-hero', $('hero').getBoundingClientRect().bottom > innerHeight * 0.5 && ['center', 'left', 'split'].includes(G?.cover_style || 'center')); }
+new IntersectionObserver(atHero, { threshold: [0, 0.5, 1] }).observe($('hero'));
 // 宽度变了才重排：手机滑动时网址列收起只会改高度
-let rt, lastW = innerWidth; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (cmp) renderCmp(); if (G && innerWidth !== lastW) { lastW = innerWidth; renderGrid(); } }, 200); });
+let rt, lastW = innerWidth; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (cmp) renderCmp(); if (G && innerWidth !== lastW) { lastW = innerWidth; renderGrid(); fades($('tabs')); } }, 200); });
 // 长页面：显示看到第几张，点一下回到顶部
 let st; addEventListener('scroll', () => { if (st) return; st = setTimeout(() => {
   st = null; const far = G && scrollY > topY() + innerHeight * 1.5 && view.length > 12;
