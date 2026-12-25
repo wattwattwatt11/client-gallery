@@ -3,13 +3,13 @@
 const express = require('express');
 const multer = require('multer');
 const sharp = require('sharp');
-const { ZipArchive } = require('archiver');
 const cookieParser = require('cookie-parser');
 const { DatabaseSync } = require('node:sqlite');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const access = require('./lib/access');
+const downloads = require('./lib/downloads');
 
 // 读取同目录下的 .env（管理员密码等配置）
 try { process.loadEnvFile(path.join(__dirname, '.env')); } catch {}
@@ -140,7 +140,7 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     gallery_id TEXT NOT NULL REFERENCES galleries(id) ON DELETE CASCADE,
     visitor TEXT NOT NULL,
-    type TEXT NOT NULL,           -- visit 打开相册 | view 放大看照片 | download 单张下载 | zip 打包下载
+    type TEXT NOT NULL,           -- visit 打开相册 | view 放大看照片 | download 单张下载 | zip 打包下载完成 | zip_start 开始打包 | zip_fail 打包失败
     photo_id INTEGER,
     detail TEXT DEFAULT '',
     device TEXT DEFAULT '',       -- mobile | desktop
@@ -152,17 +152,21 @@ db.exec(`
 const TZ = '+8 hours'; // 马来西亚 / 新加坡时间
 const BOT_RE = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|curl|wget|python|headless/i;
 // 同一访客 30 分钟内重复的同类事件只算一次（刷新页面、来回翻同一张照片不会灌水）
-const DEDUPE = { visit: 30, view: 30 };
+const DEDUPE = { visit: 30, view: 30, download: 1 };
+function visitorOf(req, res) {
+  let vid = req.cookies.vid;
+  if (!/^[\w-]{16,32}$/.test(vid || '')) {
+    vid = req.cookies.vid = crypto.randomBytes(12).toString('base64url');
+    res.cookie('vid', vid, { httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 365 });
+  }
+  return vid;
+}
 function track(req, res, gid, type, photoId = null, detail = '') {
   try {
     if (isAdmin(req)) return;
     const ua = req.get('user-agent') || '';
     if (!ua || BOT_RE.test(ua)) return;
-    let vid = req.cookies.vid;
-    if (!/^[\w-]{16,32}$/.test(vid || '')) {
-      vid = crypto.randomBytes(12).toString('base64url');
-      res.cookie('vid', vid, { httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 365 });
-    }
+    const vid = visitorOf(req, res);
     if (DEDUPE[type] && q(`SELECT 1 FROM events WHERE gallery_id = ? AND visitor = ? AND type = ? AND photo_id IS ?
         AND created_at > datetime('now', ?) LIMIT 1`).get(gid, vid, type, photoId, `-${DEDUPE[type]} minutes`)) return;
     const device = /Mobi|Android|iPhone|iPad|iPod/i.test(ua) ? 'mobile' : 'desktop';
@@ -211,6 +215,7 @@ db.exec(`
 `);
 if (!galleryCols.includes('revision_submitted_at')) db.exec('ALTER TABLE galleries ADD COLUMN revision_submitted_at TEXT');
 access.migrate(db);
+downloads.migrate(db);
 
 // 图片网址带上版本号：同名照片替换后浏览器会重新下载，不会显示旧图
 const ver = (p) => String(p.stored || '').slice(0, 8);
@@ -441,11 +446,16 @@ app.get('/api/admin/galleries/:gid/stats', requireAdmin, loadGallery, (req, res)
       (SELECT COUNT(*) FROM events d WHERE d.photo_id = p.id AND d.type = 'download') AS downloads
     FROM events e JOIN photos p ON p.id = e.photo_id
     WHERE e.gallery_id = ? AND e.type = 'view' GROUP BY p.id ORDER BY views DESC, downloads DESC LIMIT 12`).all(gid);
+  s.jobs = q(`SELECT ${localTime('j.created_at')} AS time, j.actor_name, j.device, j.label, j.file_count, j.total_bytes, j.status, j.error, j.clicks,
+      ${localTime('j.completed_at')} AS done, (SELECT COUNT(*) FROM download_parts x WHERE x.job_id = j.id) AS parts,
+      (SELECT COUNT(*) FROM download_parts x WHERE x.job_id = j.id AND x.sent_at IS NOT NULL) AS sent,
+      (SELECT COALESCE(SUM(interrupted), 0) FROM download_parts x WHERE x.job_id = j.id) AS interrupted
+    FROM download_jobs j WHERE j.gallery_id = ? AND j.actor_role <> 'admin' ORDER BY j.created_at DESC LIMIT 50`).all(gid);
   s.audit = q(`SELECT ${localTime('a.created_at')} AS time, a.actor_role, a.actor_name, a.action, a.before, a.after, a.device, p.filename
     FROM audit a LEFT JOIN photos p ON p.id = a.photo_id WHERE a.gallery_id = ? ORDER BY a.id DESC LIMIT 200`).all(gid);
   s.recent = q(`SELECT ${localTime('e.created_at')} AS time, e.type, e.detail, e.device, p.filename
     FROM events e LEFT JOIN photos p ON p.id = e.photo_id
-    WHERE e.gallery_id = ? AND e.type IN ('visit', 'zip', 'download') ORDER BY e.created_at DESC, e.id DESC LIMIT 30`).all(gid);
+    WHERE e.gallery_id = ? AND e.type IN ('visit', 'zip', 'zip_start', 'zip_fail', 'download') ORDER BY e.created_at DESC, e.id DESC LIMIT 30`).all(gid);
   res.json(s);
 });
 
@@ -546,7 +556,7 @@ app.patch('/api/admin/galleries/:gid', requireAdmin, loadGallery, (req, res) => 
 
 app.delete('/api/admin/galleries/:gid', requireAdmin, loadGallery, (req, res) => {
   q('DELETE FROM galleries WHERE id = ?').run(req.gallery.id);
-  fs.rmSync(galleryDir(req.gallery.id), { recursive: true, force: true });
+  fs.rmSync(galleryDir(req.gallery.id), { recursive: true, force: true }); // 临时 ZIP 由每小时的清理删除
   res.json({ ok: true });
 });
 
@@ -773,61 +783,97 @@ app.get('/i/:gid/:pid/:size', loadClient, (req, res) => {
   if (size === 'full') {
     if (!canDownload(req, g, p.set_name)) return res.sendStatus(403);
     res.set('Cache-Control', 'private, no-store');
-    track(req, res, g.id, 'download', p.id);
-    return res.download(fileFor(p, 'full'), p.filename);
+    visitorOf(req, res); // cookie 要在发文件之前设好
+    // 完整发出才算一次下载；同一个人一分钟内重复下载同一张只算一次
+    return res.download(fileFor(p, 'full'), p.filename, (e) => {
+      const range = /-(\d+)\/(\d+)/.exec(res.getHeader('content-range') || '');
+      if (!e && req.method === 'GET' && (!range || +range[1] === +range[2] - 1)) track(req, res, g.id, 'download', p.id);
+    });
   }
   res.set('Cache-Control', 'private, max-age=31536000, immutable');
   res.sendFile(fileFor(p, size));
 });
 
-// 打包下载：set = original | retouched | favorites，original 可加 folder=ID 只下载一个文件夹
-app.get('/api/g/:gid/download', loadClient, requireAccess, (req, res) => {
-  const g = req.gallery;
-  const set = req.query.set;
+// ---------- 打包下载 ----------
+// scope = retouched 精修成片 | original 原片 | favorites 客户选片 | all 全部 | folder:<id> 单个文件夹
+// ZIP 里固定分文件夹，精修和原片不会混在一起
+function collectFiles(req, g, scope) {
   const admin = isAdmin(req);
   const folders = foldersOf(g.id).filter((f) => admin || !f.hidden);
   const folderName = new Map(folders.map((f) => [f.id, safeName(f.name)]));
-  let photos = q('SELECT * FROM photos WHERE gallery_id = ?').all(g.id)
+  const photos = sortPhotos(q('SELECT * FROM photos WHERE gallery_id = ?').all(g.id)
     .filter((p) => !p.folder_id || folderName.has(p.folder_id))
-    .filter((p) => g.offer_retouch || p.set_name === 'original')
-    .filter((p) => canDownload(req, g, p.set_name));
-  let label = '全部';
-  const folder = req.query.folder ? folders.find((f) => f.id === Number(req.query.folder)) : null;
-  if (set === 'favorites') {
-    const favIds = new Set(q('SELECT photo_id FROM favorites WHERE gallery_id = ?').all(g.id).map((f) => f.photo_id));
-    photos = photos.filter((p) => favIds.has(p.id));
-    label = '已选';
-  } else if (set === 'original' && folder) {
-    photos = photos.filter((p) => p.set_name === 'original' && p.folder_id === folder.id);
-    label = folder.name;
-  } else if (set === 'retouched' || set === 'original') {
-    photos = photos.filter((p) => p.set_name === set);
-    label = set === 'retouched' ? '精修' : '原片';
+    .filter((p) => (g.offer_retouch || p.set_name === 'original') && canDownload(req, g, p.set_name)), folders, g.sort_mode);
+  const retouched = photos.filter((p) => p.set_name === 'retouched').map((p) => [p, '01_精修成片/']);
+  const inFolder = (p) => [p, '02_调色原片/' + (p.folder_id ? folderName.get(p.folder_id) + '/' : '')];
+  const originals = photos.filter((p) => p.set_name === 'original');
+  let label, list;
+  if (scope === 'retouched') [label, list] = ['精修成片', retouched];
+  else if (scope === 'original') [label, list] = ['调色原片', originals.map(inFolder)];
+  else if (scope === 'all') [label, list] = ['精修成片 + 调色原片', [...retouched, ...originals.map(inFolder)]];
+  else if (scope === 'favorites') {
+    const fav = new Set(q('SELECT photo_id FROM favorites WHERE gallery_id = ?').all(g.id).map((f) => f.photo_id));
+    [label, list] = ['客户选片', originals.filter((p) => fav.has(p.id)).map((p) => [p, '03_客户选片/'])];
+  } else {
+    const f = folders.find((x) => 'folder:' + x.id === scope);
+    if (!f) return null;
+    [label, list] = [f.name, originals.filter((p) => p.folder_id === f.id).map(inFolder)];
   }
-  if (!photos.length) return res.status(404).send('没有照片');
-  sortPhotos(photos, folders, g.sort_mode);
-  // ZIP 内的路径：全部 → 原片/敬茶/xxx.jpg；原片 → 敬茶/xxx.jpg；单个文件夹、精修、已选 → 直接放根目录
-  const sub = (p) => (p.set_name === 'original' && p.folder_id ? folderName.get(p.folder_id) + '/' : '');
-  const dirFor = (p) => {
-    if (!set) return (p.set_name === 'retouched' ? '精修/' : '原片/' + sub(p));
-    if (set === 'original' && !folder) return sub(p);
-    return '';
-  };
-  track(req, res, g.id, 'zip', null, `${label} · ${photos.length} 张`);
-  const zipName = `${g.title} - ${label}.zip`.replace(/[\\/:*?"<>|]/g, '_');
-  res.attachment(zipName);
-  const archive = new ZipArchive({ store: true }); // JPG 已压缩，不再二次压缩，速度最快
-  archive.on('error', (e) => { console.error(e); res.destroy(e); });
-  archive.pipe(res);
   const used = new Set();
-  for (const p of photos) {
-    const dir = dirFor(p);
+  const files = list.map(([p, dir]) => {
+    const { name: base, ext } = path.parse(p.filename);
     let name = dir + p.filename;
-    for (let i = 2; used.has(name); i++) name = dir + path.parse(p.filename).name + `-${i}` + path.extname(p.filename);
-    used.add(name);
-    archive.file(fileFor(p, 'full'), { name });
-  }
-  archive.finalize();
+    for (let i = 2; used.has(name.toLowerCase()); i++) name = `${dir}${base}-${i}${ext}`;
+    used.add(name.toLowerCase());
+    return { id: p.id, stored: p.stored, src: fileFor(p, 'full'), name, size: p.size || 0 };
+  });
+  return files.length ? { label, files } : null;
+}
+// 任务的进展记到统计里（摄影师自己的下载不计）
+function jobEvent(type) {
+  return (j) => {
+    if (j.actor_role === 'admin') return;
+    q('INSERT INTO events (gallery_id, visitor, type, detail, device) VALUES (?, ?, ?, ?, ?)').run(j.gallery_id, j.visitor, type, `${j.label} · ${j.file_count} 张`, j.device);
+  };
+}
+const jobs = downloads.create({ q, dir: path.join(DATA_DIR, 'downloads'), onStart: jobEvent('zip_start'), onDone: jobEvent('zip'), onFail: jobEvent('zip_fail') });
+
+// 可以下载哪些：张数、大小、分几卷
+app.get('/api/g/:gid/downloads', loadClient, requireAccess, (req, res) => {
+  const scopes = ['retouched', 'original', 'favorites', 'all', ...foldersOf(req.gallery.id).map((f) => 'folder:' + f.id)];
+  const has = new Set();
+  res.json(scopes.map((scope) => {
+    const c = collectFiles(req, req.gallery, scope);
+    if (!c) return null;
+    has.add(scope);
+    if (scope === 'all' && !(has.has('retouched') && has.has('original'))) return null;
+    return { scope, label: c.label, count: c.files.length, bytes: c.files.reduce((a, f) => a + f.size, 0), parts: jobs.partCount(c.files) };
+  }).filter(Boolean));
+});
+app.post('/api/g/:gid/downloads', loadClient, requireAccess, (req, res) => {
+  const scope = String(req.body.scope || '');
+  if (!isAdmin(req) && req.actor.role !== 'owner') return res.status(403).json({ error: '亲友链接不能下载' });
+  const c = collectFiles(req, req.gallery, scope);
+  if (!c) return res.status(404).json({ error: '没有可以下载的照片' });
+  try {
+    const job = jobs.begin(req.gallery, req.actor, { visitor: isAdmin(req) ? 'admin' : visitorOf(req, res), device: deviceOf(req) }, scope, c);
+    res.json(jobs.view(job));
+  } catch (e) { console.error(e); res.status(e.status || 500).json({ error: e.status ? e.message : '暂时无法打包，请稍后再试' }); }
+});
+function loadJob(req, res, next) {
+  const job = jobs.get(req.params.job);
+  if (!job || job.gallery_id !== req.gallery.id || (!isAdmin(req) && job.actor_id !== req.actor.id)) return res.status(404).json({ error: '找不到这个下载任务' });
+  req.job = job;
+  next();
+}
+app.get('/api/g/:gid/downloads/:job', loadClient, requireAccess, loadJob, (req, res) => res.json(jobs.view(req.job)));
+app.get('/api/g/:gid/downloads/:job/:part', loadClient, requireAccess, loadJob, (req, res) => {
+  const j = req.job;
+  if (!['ready', 'done'].includes(j.status) || j.expires_at <= access.NOW()) return res.status(410).send('下载链接已过期，请回到相册重新下载');
+  // 打包之后关了下载、隐藏了文件夹或换了照片：旧的包不能再拿
+  const c = collectFiles(req, req.gallery, j.scope);
+  if (!c || jobs.fingerprint(j.scope, c.files) !== j.fingerprint) return res.status(c ? 410 : 403).send(c ? '照片有更新，请回到相册重新下载' : '没有下载权限');
+  jobs.send(req, res, j, Number(req.params.part), { count: j.actor_role === 'admin' || !isAdmin(req) });
 });
 
 // 旧照片补读拍摄时间（只读一次，读不到记为 ''）

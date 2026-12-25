@@ -404,7 +404,7 @@ async function renderGallery(id) {
     <div class="row" style="margin:10px 0 20px">
       <button class="btn small solid" id="copyNames">复制文件名（Lightroom）</button>
       <button class="btn small" id="csv">下载 CSV（含备注）</button>
-      <a class="btn small" href="/api/g/${g.id}/download?set=favorites">打包下载已选原图</a>
+      <a class="btn small" href="/g/${g.id}#download=favorites" target="_blank">打包下载已选原图</a>
       ${g.submitted_at ? `<button class="btn small" id="unlock">解锁，允许客户修改</button>` : ''}
     </div>
     <table><tr><th></th><th>文件名</th><th>客户备注</th><th>亲友推荐</th></tr>
@@ -802,7 +802,7 @@ start();
 // ---------- 访问数据 ----------
 let statDays = 30;
 try { statDays = Number(localStorage.getItem('statDays')) || 30; } catch {}
-const TYPE_LABEL = { visit: '打开相册', zip: '打包下载', download: '单张下载' };
+const TYPE_LABEL = { visit: '打开相册', zip_start: '开始下载', zip: '下载已完成', zip_fail: '打包失败', download: '单张下载' };
 const DEV_LABEL = { mobile: '手机', desktop: '电脑' };
 async function renderStats(box, gid) {
   let s;
@@ -867,6 +867,10 @@ function auditDetail(r) {
   if (r.action === 'photo_delete') return r.before;
   return r.after && ['select', 'suggest', 'revision_mark'].includes(r.action) ? `备注「${r.after}」` : '';
 }
+const JOB = { preparing: '准备中', ready: '等待下载', done: '已完成', failed: '失败', expired: '已过期' };
+const jobTable = (list) => (list.length ? `<div style="margin-top:24px"><div class="dlabel">打包下载任务 <span class="muted">· 重复点击会合并成同一个任务</span></div><div style="max-height:320px;overflow:auto"><table><thead><tr><th>时间</th><th>谁</th><th>内容</th><th>状态</th></tr></thead><tbody>
+  ${list.map((j) => `<tr><td class="muted" style="white-space:nowrap">${esc(j.time)}</td><td>${esc(j.actor_name)}<br><span class="muted">${DEV_LABEL[j.device] || ''}</span></td><td>${esc(j.label)}<br><span class="muted">${j.file_count} 张 · ${fmtSize(j.total_bytes)}</span></td>
+    <td><span class="badge ${j.status === 'done' ? 'ok' : j.status === 'failed' ? 'warn' : ''}">${JOB[j.status]}</span>${j.parts > 1 ? ` <span class="muted">${j.sent}/${j.parts} 卷</span>` : ''}<br><span class="muted">${[j.done, j.error && esc(j.error), j.interrupted && `中途断线 ${j.interrupted} 次`, j.clicks > 1 && `点了 ${j.clicks} 次`].filter(Boolean).join(' · ')}</span></td></tr>`).join('')}</tbody></table></div></div>` : '');
 const auditTable = (list) => `<details class="stattable" style="margin-top:20px"><summary>操作记录（最近 ${list.length} 条）</summary><div style="max-height:420px;overflow:auto"><table><tbody>
   ${list.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td style="white-space:nowrap">${esc(r.actor_name)}</td><td>${ACTION[r.action] || esc(r.action)} ${esc(r.filename || '')} <span class="muted">${esc(auditDetail(r))}</span></td></tr>`).join('') || '<tr><td class="muted">暂无</td></tr>'}</tbody></table></div></details>`;
 function galleryStatsExtra(s) {
@@ -876,8 +880,8 @@ function galleryStatsExtra(s) {
       <div><div class="dlabel">被放大看最多的照片 <span class="muted">（累计）</span></div>
         ${s.top_photos.length ? `<div class="topph">${s.top_photos.map((p) => `<div class="thumb" style="background-image:url(/img/${p.id}/thumb)" title="${esc(p.filename)}"><div class="fn">👁 ${p.views}${p.downloads ? ` · ⬇ ${p.downloads}` : ''}</div></div>`).join('')}</div>` : '<p class="muted">暂无</p>'}</div>
       <div><div class="dlabel">最近动态</div>
-        ${s.recent.length ? `<div style="max-height:320px;overflow:auto"><table><tbody>${s.recent.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td>${TYPE_LABEL[r.type] || r.type}${r.type === 'zip' ? ` <span class="muted">${esc(r.detail)}</span>` : r.type === 'download' ? ` <span class="muted">${esc(r.filename || '')}</span>` : ''}</td><td class="muted">${DEV_LABEL[r.device] || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">暂无</p>'}</div>
-    </div>${auditTable(s.audit)}`;
+        ${s.recent.length ? `<div style="max-height:320px;overflow:auto"><table><tbody>${s.recent.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td>${TYPE_LABEL[r.type] || r.type}${r.type.startsWith('zip') ? ` <span class="muted">${esc(r.detail)}</span>` : r.type === 'download' ? ` <span class="muted">${esc(r.filename || '')}</span>` : ''}</td><td class="muted">${DEV_LABEL[r.device] || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">暂无</p>'}</div>
+    </div>${jobTable(s.jobs)}${auditTable(s.audit)}`;
 }
 // 每日柱状图（单一系列：访问次数），悬停显示当天全部数字
 function drawBars(el, daily) {
