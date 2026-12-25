@@ -161,7 +161,7 @@
 <div id="app" class="hidden">
   <header class="top"><div class="bar">
     <h1 onclick="location.hash=''">Gallery Admin</h1>
-    <button class="btn ghost small" id="logout">退出</button>
+    <div class="row"><button class="btn ghost small" id="notifCfg">通知设置</button><button class="btn ghost small" id="logout">退出</button></div>
   </div></header>
   <div class="wrap" id="view"></div>
 </div>
@@ -202,6 +202,16 @@
     </div>
   </div>
   <div class="sbody" id="sortBody"></div>
+</dialog>
+
+<dialog id="cfgDlg">
+  <form id="cfgForm">
+    <h2 style="margin-bottom:12px">通知设置</h2>
+    <p class="muted">客户提交选片、写备注、提交微调，或下载连续失败时通知你。站内通知一直会有，邮件要另外设置。</p>
+    <div class="field"><label>收件邮箱（多个用逗号分开，留空 = 不寄邮件）</label><input id="cfgEmails" autocomplete="off"></div>
+    <p class="muted" id="cfgHint"></p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" onclick="cfgDlg.close()">关闭</button><button type="button" class="btn" id="cfgTest">寄测试邮件</button><button class="btn solid">保存</button></div>
+  </form>
 </dialog>
 
 <div class="toast" id="toast"></div>
@@ -249,7 +259,7 @@ async function renderList() {
   $('view').innerHTML = `
     <div class="row between"><div><h2>我的相册</h2><div class="muted">${list.length} 个相册</div></div>
       <button class="btn solid" id="newBtn">＋ 新建相册</button></div>
-    <div class="panel" id="siteStats" style="margin-top:24px"></div>
+    <div class="panel hidden" id="notifs" style="margin-top:24px"></div>
     <div class="cards">${list.map((g) => `
       <div class="card" data-id="${g.id}">
         <div class="cover" style="${g.cover_id ? `background-image:url(/img/${g.cover_id}/thumb)` : ''}"></div>
@@ -261,11 +271,40 @@ async function renderList() {
           ${g.revision_pending && g.revision_submitted_at ? `<span class="badge warn">待微调 ${g.revision_pending}</span>` : ''}
         </div>
       </div>`).join('') || '<p class="muted">还没有相册，点击右上角新建一个吧。</p>'}
-    </div>`;
+    </div>
+    <div class="panel" id="siteStats" style="margin-top:32px"></div>`;
+  renderNotifs();
   $('newBtn').onclick = () => { $('newForm').reset(); $('newPw').value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); $('newDlg').showModal(); };
   renderStats($('siteStats'), null);
   document.querySelectorAll('.card').forEach((c) => c.onclick = () => location.hash = c.dataset.id);
 }
+// ---------- 通知 ----------
+async function renderNotifs() {
+  const box = $('notifs'); if (!box) return;
+  const { unread, list } = await api('GET', '/api/admin/notifications');
+  document.title = (unread ? `(${unread}) ` : '') + '相册后台';
+  const fresh = list.filter((n) => !n.read_at);
+  box.classList.toggle('hidden', !fresh.length);
+  if (!fresh.length) return;
+  box.innerHTML = `<div class="stathead" style="margin-bottom:8px"><h3>未读通知 ${unread}</h3><button class="btn small ghost" id="readAll">全部标为已读</button></div>
+    <table class="rank"><tbody>${fresh.map((n) => `<tr data-n="${n.id}" data-g="${n.gallery_id || ''}" tabindex="0"><td><b style="font-weight:500">${esc(n.title)}</b><br><span class="muted">${esc(n.body)}${n.email_status === 'failed' ? ' · 邮件没寄出去' : ''}</span></td><td class="muted num" style="white-space:nowrap">${esc(n.time)}</td></tr>`).join('')}</tbody></table>`;
+  $('readAll').onclick = async () => { await api('POST', '/api/admin/notifications/read', {}); renderNotifs(); };
+  box.querySelectorAll('[data-n]').forEach((tr) => {
+    tr.onclick = async () => { await api('POST', '/api/admin/notifications/read', { id: +tr.dataset.n }); tr.dataset.g ? location.hash = tr.dataset.g : renderNotifs(); };
+    tr.onkeydown = (e) => { if (e.key === 'Enter') tr.onclick(); };
+  });
+}
+setInterval(() => { if (!document.hidden && $('notifs')) renderNotifs().catch(() => {}); }, 60e3);
+$('notifCfg').onclick = async () => {
+  const c = await api('GET', '/api/admin/settings');
+  $('cfgEmails').value = c.notify_emails;
+  $('cfgHint').textContent = c.smtp_ready ? '' : '服务器还没有设置发信邮箱，所以现在只有站内通知。做法写在 README 的「邮件通知」。';
+  $('cfgTest').disabled = !c.smtp_ready;
+  $('cfgDlg').showModal();
+};
+$('cfgForm').onsubmit = async (e) => { e.preventDefault(); try { await api('PUT', '/api/admin/settings', { notify_emails: $('cfgEmails').value }); toast('已保存'); $('cfgDlg').close(); } catch (err) { toast(err.message); } };
+$('cfgTest').onclick = async () => { try { await api('POST', '/api/admin/settings/test-email'); toast('已寄出，请看收件箱'); } catch (err) { toast(err.message); } };
+
 $('newDlg').addEventListener('close', async () => {
   if ($('newDlg').returnValue !== 'ok') return;
   const body = Object.fromEntries(new FormData($('newForm')));

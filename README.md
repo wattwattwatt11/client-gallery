@@ -24,6 +24,9 @@ A self-hosted client gallery for photographers, built as a lightweight alternati
 - Cover focal point, cover style, grid layout and spacing are adjustable per gallery
 - Sort by capture time (EXIF DateTimeOriginal, including sub-seconds), by filename, or by manual drag-and-drop
 - Visit statistics: daily visits and unique visitors, most-viewed photos, downloads, mobile vs desktop. Your own admin visits are excluded, and no IP addresses are stored.
+- **Access control**: per-gallery client and family links, expiry, instant revoke, hashed passwords with rate limiting, separate download switches for originals and retouched photos
+- **Download jobs**: server-side ZIPs with progress, resumable parts and accurate delivery stats
+- **Notifications** (in-app and email) and an activity log per gallery
 
 ## Tech stack
 
@@ -60,6 +63,8 @@ PORT=3000
 | `PORT` | HTTP port, default `3000` |
 | `DATA_DIR` | Where photos and the database live, default `./data` |
 | `SESSION_SECRET` | Cookie signing key. If unset, one is generated and stored in `DATA_DIR/secret`. |
+| `DOWNLOAD_PART_MB` | ZIP downloads are split into parts of this size, default `500` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional. Outgoing mail for notifications (port 465 = TLS, 587 = STARTTLS). Set recipients under **通知设置** in the admin. |
 
 All photos and the SQLite database are stored in `DATA_DIR`. **Back up that folder and you have backed up everything.**
 
@@ -84,6 +89,12 @@ cloudflared tunnel --url http://localhost:3000
 ```
 
 See the Cloudflare docs to bind your own domain.
+
+## Tests
+
+```bash
+npm test
+```
 
 ## Contributing
 

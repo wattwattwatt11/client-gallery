@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const access = require('./lib/access');
 const downloads = require('./lib/downloads');
+const notify = require('./lib/notify');
 
 // 读取同目录下的 .env（管理员密码等配置）
 try { process.loadEnvFile(path.join(__dirname, '.env')); } catch {}
@@ -216,6 +217,7 @@ db.exec(`
 if (!galleryCols.includes('revision_submitted_at')) db.exec('ALTER TABLE galleries ADD COLUMN revision_submitted_at TEXT');
 access.migrate(db);
 downloads.migrate(db);
+notify.migrate(db);
 
 // 图片网址带上版本号：同名照片替换后浏览器会重新下载，不会显示旧图
 const ver = (p) => String(p.stored || '').slice(0, 8);
@@ -250,6 +252,17 @@ const safeName = (s) => String(s).replace(/[\\/:*?"<>|]/g, '_').trim() || '_';
 // 输对密码后的通行 cookie；重设密码后旧 cookie 自动失效
 const passFor = (g) => crypto.createHmac('sha256', SECRET).update(g.id + ':' + g.password_hash).digest('hex').slice(0, 32);
 const limits = access.limiter(q, SECRET);
+
+const notices = notify.create({ q, env: process.env });
+// 客户连续修改备注时，每 10 分钟合并成一条
+function noteNotice(req, what) {
+  const g = req.gallery;
+  if (req.actor.role !== 'owner') return;
+  const slot = Math.floor(Date.now() / 600e3);
+  const n = q("SELECT COUNT(DISTINCT photo_id) AS n FROM audit WHERE gallery_id = ? AND actor_role = 'owner' AND action = ? AND created_at >= datetime(?, 'unixepoch')")
+    .get(g.id, what === '微调说明' ? 'revision_note' : 'note', slot * 600).n;
+  notices.add(g.id, 'note', `note:${g.id}:${what}:${slot}`, `${g.title}：客户写了${what}`, `${n} 张照片有新的${what}。`, 10);
+}
 
 const app = express();
 app.set('trust proxy', 'loopback');
@@ -370,6 +383,34 @@ app.post('/api/admin/galleries', requireAdmin, async (req, res) => {
   q("INSERT INTO gallery_actors (gallery_id, role, name, token) VALUES (?, 'owner', '主客户', ?)").run(id, access.newToken());
   audit(req, id, 'gallery_create');
   res.json({ id });
+});
+
+// ---------- 通知 ----------
+app.get('/api/admin/notifications', requireAdmin, (req, res) => {
+  res.json({
+    unread: q('SELECT COUNT(*) AS n FROM notifications WHERE read_at IS NULL').get().n,
+    list: q(`SELECT id, gallery_id, type, title, body, ${localTime('created_at')} AS time, read_at, email_status, email_error FROM notifications ORDER BY read_at IS NOT NULL, id DESC LIMIT 50`).all(),
+  });
+});
+app.post('/api/admin/notifications/read', requireAdmin, (req, res) => {
+  if (req.body.id) q("UPDATE notifications SET read_at = datetime('now') WHERE id = ? AND read_at IS NULL").run(Number(req.body.id));
+  else q("UPDATE notifications SET read_at = datetime('now') WHERE read_at IS NULL").run();
+  res.json({ ok: true });
+});
+app.get('/api/admin/settings', requireAdmin, (req, res) => res.json({ notify_emails: notices.recipients().join(', '), smtp_ready: notices.ready }));
+app.put('/api/admin/settings', requireAdmin, (req, res) => {
+  const list = String(req.body.notify_emails || '').split(/[\s,;，；]+/).filter(Boolean);
+  const bad = list.find((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+  if (bad || list.length > 10) return res.status(400).json({ error: bad ? `邮箱格式不对：${bad}` : '最多 10 个邮箱' });
+  notices.setSetting('notify_emails', list.join(','));
+  notices.setSetting('site_url', `${req.protocol}://${req.get('host')}`); // 邮件里的后台链接
+  res.json({ ok: true });
+});
+app.post('/api/admin/settings/test-email', requireAdmin, async (req, res) => {
+  if (!notices.ready) return res.status(400).json({ error: '服务器还没有设置发信邮箱' });
+  if (!notices.recipients().length) return res.status(400).json({ error: '请先填写并保存收件邮箱' });
+  try { await notices.test(); res.json({ ok: true }); }
+  catch (e) { res.status(502).json({ error: '发送失败：' + e.message }); }
 });
 
 // ---------- 分享链接 ----------
@@ -695,7 +736,7 @@ app.put('/api/g/:gid/favorites/:pid', loadClient, requireAccess, (req, res) => {
   q(`INSERT INTO favorites (gallery_id, photo_id, note, actor_id) VALUES (?, ?, ?, ?)
      ON CONFLICT (gallery_id, photo_id) DO UPDATE SET note = excluded.note, actor_id = excluded.actor_id`).run(g.id, p.id, note, req.actor.id);
   if (!old) audit(req, g.id, 'select', { photo: p.id, after: note || null });
-  else if (old.note !== note) audit(req, g.id, 'note', { photo: p.id, before: old.note, after: note });
+  else if (old.note !== note) { audit(req, g.id, 'note', { photo: p.id, before: old.note, after: note }); noteNotice(req, '选片备注'); }
   res.json({ ok: true });
 });
 
@@ -732,7 +773,7 @@ app.put('/api/g/:gid/revisions/:pid', loadClient, requireAccess, requireOwner, (
        done_at = CASE WHEN ? THEN NULL ELSE done_at END`)
     .run(req.gallery.id, p.id, note, req.actor.id, req.body.again ? 1 : 0);
   if (!old || (old.done_at && req.body.again)) audit(req, req.gallery.id, 'revision_mark', { photo: p.id, after: note || null });
-  else if (old.note !== note) audit(req, req.gallery.id, 'revision_note', { photo: p.id, before: old.note, after: note });
+  else if (old.note !== note) { audit(req, req.gallery.id, 'revision_note', { photo: p.id, before: old.note, after: note }); noteNotice(req, '微调说明'); }
   res.json({ ok: true });
 });
 app.delete('/api/g/:gid/revisions/:pid', loadClient, requireAccess, requireOwner, (req, res) => {
@@ -747,6 +788,7 @@ app.post('/api/g/:gid/revisions/submit', loadClient, requireAccess, requireOwner
   if (n === 0) return res.status(400).json({ error: '还没有标记需要微调的照片' });
   q("UPDATE galleries SET revision_submitted_at = datetime('now') WHERE id = ?").run(req.gallery.id);
   audit(req, req.gallery.id, 'revision_submit', { after: q('SELECT photo_id, note FROM revisions WHERE gallery_id = ? AND done_at IS NULL').all(req.gallery.id) });
+  notices.add(req.gallery.id, 'revision_submit', `revision:${req.gallery.id}:${crypto.randomUUID()}`, `${req.gallery.title}：客户提交了微调`, `${n} 张精修需要调整。`);
   res.json({ ok: true });
 });
 
@@ -759,6 +801,8 @@ app.post('/api/g/:gid/submit', loadClient, requireAccess, requireOwner, (req, re
   q("UPDATE galleries SET submitted_at = datetime('now') WHERE id = ?").run(req.gallery.id);
   // 提交当下的完整名单存进操作记录，之后怎么改都查得到
   audit(req, req.gallery.id, 'submit', { after: q('SELECT f.photo_id, p.filename, p.stored, f.note FROM favorites f JOIN photos p ON p.id = f.photo_id WHERE f.gallery_id = ?').all(req.gallery.id) });
+  const noted = q("SELECT COUNT(*) AS n FROM favorites WHERE gallery_id = ? AND note <> ''").get(req.gallery.id).n;
+  notices.add(req.gallery.id, 'submit', `submit:${req.gallery.id}:${crypto.randomUUID()}`, `${req.gallery.title}：客户提交了选片`, `共 ${n} 张${noted ? `，其中 ${noted} 张有备注` : ''}。`);
   res.json({ ok: true });
 });
 
@@ -836,7 +880,15 @@ function jobEvent(type) {
     q('INSERT INTO events (gallery_id, visitor, type, detail, device) VALUES (?, ?, ?, ?, ?)').run(j.gallery_id, j.visitor, type, `${j.label} · ${j.file_count} 张`, j.device);
   };
 }
-const jobs = downloads.create({ q, dir: path.join(DATA_DIR, 'downloads'), onStart: jobEvent('zip_start'), onDone: jobEvent('zip'), onFail: jobEvent('zip_fail') });
+const jobs = downloads.create({ q, dir: path.join(DATA_DIR, 'downloads'), onStart: jobEvent('zip_start'), onDone: jobEvent('zip'), onFail: (j) => {
+  jobEvent('zip_fail')(j);
+  // 最近两次都失败才通知，偶尔一次客户自己重试就好
+  const last = q("SELECT status FROM download_jobs WHERE gallery_id = ? AND actor_role <> 'admin' AND status <> 'preparing' ORDER BY created_at DESC, rowid DESC LIMIT 2").all(j.gallery_id);
+  if (j.actor_role !== 'admin' && last.length === 2 && last.every((x) => x.status === 'failed')) {
+    const g = q('SELECT title FROM galleries WHERE id = ?').get(j.gallery_id);
+    notices.add(j.gallery_id, 'download_fail', `dlfail:${j.gallery_id}:${new Date().toISOString().slice(0, 10)}`, `${g.title}：客户下载连续失败`, `${j.label}（${j.file_count} 张）：${j.error}`);
+  }
+} });
 
 // 可以下载哪些：张数、大小、分几卷
 app.get('/api/g/:gid/downloads', loadClient, requireAccess, (req, res) => {
