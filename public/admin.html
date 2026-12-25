@@ -179,8 +179,10 @@
     <div class="grid2">
       <div class="field"><label>拍摄日期</label><input name="event_date" type="date"></div>
       <div class="field"><label>可选精修张数（0 = 不限）</label><input name="select_limit" type="number" min="0" value="30"></div>
+      <div class="field"><label>访问密码（留空则凭链接即可访问）</label><input name="password" id="newPw" minlength="4" autocomplete="off"></div>
+      <div class="field"><label>链接有效期</label><select name="days"><option value="30">30 天</option><option value="60">60 天</option><option value="90" selected>90 天</option><option value="180">180 天</option><option value="365">1 年</option><option value="0">永久</option></select></div>
     </div>
-    <div class="field"><label>访问密码（留空则凭链接即可访问）</label><input name="password" placeholder="例如：0520"></div>
+    <p class="muted" style="margin-top:0">密码保存后就看不到了，请现在记下来。之后可以随时重设。</p>
     <div class="row" style="justify-content:flex-end;margin-top:8px">
       <button class="btn ghost" value="cancel" formnovalidate>取消</button>
       <button class="btn solid" value="ok">创建</button>
@@ -217,7 +219,8 @@ async function api(method, url, body) {
   return data;
 }
 const fmtSize = (b) => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : (b / 1e6).toFixed(1) + ' MB';
-const shareUrl = (id) => `${location.origin}/g/${id}`;
+const shareUrl = (token) => `${location.origin}/g/${token}`;
+let freshPw = null; // 刚设好的密码只在这个页面里留着，方便一起复制；刷新后就没有了
 
 function showLogin() { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); }
 $('loginForm').onsubmit = async (e) => {
@@ -253,20 +256,20 @@ async function renderList() {
         <div class="body">
           <div class="t">${esc(g.title)}</div>
           <div class="muted" style="margin-bottom:10px">${esc(g.event_date || '')} ${esc(g.subtitle || '')}</div>
-          <span class="badge">原片 ${g.original_count}</span><span class="badge">精修 ${g.retouched_count}</span>
+          ${linkBadge(g)}<span class="badge">原片 ${g.original_count}</span><span class="badge">精修 ${g.retouched_count}</span>
           ${g.submitted_at ? `<span class="badge ok">已选 ${g.favorite_count} ✓</span>` : g.favorite_count ? `<span class="badge warn">选片中 ${g.favorite_count}</span>` : ''}
           ${g.revision_pending && g.revision_submitted_at ? `<span class="badge warn">待微调 ${g.revision_pending}</span>` : ''}
         </div>
       </div>`).join('') || '<p class="muted">还没有相册，点击右上角新建一个吧。</p>'}
     </div>`;
-  $('newBtn').onclick = () => { $('newForm').reset(); $('newDlg').showModal(); };
+  $('newBtn').onclick = () => { $('newForm').reset(); $('newPw').value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); $('newDlg').showModal(); };
   renderStats($('siteStats'), null);
   document.querySelectorAll('.card').forEach((c) => c.onclick = () => location.hash = c.dataset.id);
 }
 $('newDlg').addEventListener('close', async () => {
   if ($('newDlg').returnValue !== 'ok') return;
   const body = Object.fromEntries(new FormData($('newForm')));
-  try { const { id } = await api('POST', '/api/admin/galleries', body); location.hash = id; }
+  try { const { id } = await api('POST', '/api/admin/galleries', body); if (body.password) freshPw = { id, pw: body.password }; location.hash = id; }
   catch (e) { toast(e.message); }
 });
 
@@ -289,8 +292,7 @@ async function renderGallery(id) {
 
     <div class="panel">
       <h3>分享给客户</h3>
-      <div class="share"><input readonly value="${shareUrl(g.id)}" id="shareUrl"><button class="btn solid" id="copyShare">复制链接</button></div>
-      <p class="muted" style="margin:10px 0 0">${g.password ? `访问密码：<b style="color:var(--ink)">${esc(g.password)}</b>` : '未设置密码，任何拿到链接的人都能访问'}</p>
+      <div id="shareBox"></div>
     </div>
 
     <div class="panel" id="galStats"></div>
@@ -369,9 +371,10 @@ async function renderGallery(id) {
           <div class="field"><label>副标题</label><input name="subtitle" value="${esc(g.subtitle)}"></div>
           <div class="field"><label>拍摄日期</label><input name="event_date" type="date" value="${esc(g.event_date)}"></div>
           <div class="field"><label>可选精修张数（0 = 不限）</label><input name="select_limit" type="number" min="0" value="${g.select_limit}"></div>
-          <div class="field"><label>访问密码（留空 = 不需要密码）</label><input name="password" value="${esc(g.password)}"></div>
-          <div class="field"><label>允许客户下载原图</label>
-            <select name="allow_download"><option value="1" ${g.allow_download ? 'selected' : ''}>允许</option><option value="0" ${!g.allow_download ? 'selected' : ''}>不允许（只能在线看）</option></select></div>
+        </div>
+        <div class="dlabel">主客户可以做什么 <span class="muted">· 亲友链接只能看照片和推荐，不能下载</span></div>
+        <div class="row" style="gap:22px;margin-bottom:20px;font-size:14px">
+          ${[['allow_view', '打开相册看照片'], ['allow_select', '选片'], ['allow_download_retouched', '下载精修成片'], ['allow_download_original', '下载原片']].map(([k, t]) => `<label><input type="checkbox" name="${k}" ${g[k] ? 'checked' : ''}> ${t}</label>`).join('')}
         </div>
         <div class="row between">
           <button class="btn solid">保存设置</button>
@@ -380,7 +383,7 @@ async function renderGallery(id) {
       </form>
     </div>`;
 
-  $('copyShare').onclick = () => copy(shareUrl(g.id) + (g.password ? `\n密码：${g.password}` : ''), '链接已复制');
+  renderShare(g);
   setupDesign(g);
   renderStats($('galStats'), g.id);
   if ($('offerSeg')) $('offerSeg').querySelectorAll('button').forEach((b) => b.onclick = async () => {
@@ -391,6 +394,7 @@ async function renderGallery(id) {
   document.querySelectorAll('.tabs2 button').forEach((b) => b.onclick = () => { setTab = b.dataset.s; renderGallery(id); });
 
   // 选片
+  const sugText = (pid) => D.suggestions.filter((x) => x.photo_id === pid).map((x) => `${esc(x.name)}${x.note ? '：' + esc(x.note) : ''}`).join('<br>') || '<span class="muted">—</span>';
   const favs = D.favorites.map((f) => ({ ...f, photo: D.photos.find((p) => p.id === f.photo_id) })).filter((f) => f.photo)
     .sort((a, b) => a.photo.filename.localeCompare(b.photo.filename, undefined, { numeric: true }));
   const names = favs.map((f) => f.photo.filename.replace(/\.[^.]+$/, ''));
@@ -403,9 +407,12 @@ async function renderGallery(id) {
       <a class="btn small" href="/api/g/${g.id}/download?set=favorites">打包下载已选原图</a>
       ${g.submitted_at ? `<button class="btn small" id="unlock">解锁，允许客户修改</button>` : ''}
     </div>
-    <table><tr><th></th><th>文件名</th><th>客户备注</th></tr>
-      ${favs.map((f) => `<tr><td><img src="/img/${f.photo_id}/thumb" loading="lazy"></td><td>${esc(f.photo.filename)}</td><td>${esc(f.note) || '<span class="muted">—</span>'}</td></tr>`).join('')}
+    <table><tr><th></th><th>文件名</th><th>客户备注</th><th>亲友推荐</th></tr>
+      ${favs.map((f) => `<tr><td><img src="/img/${f.photo_id}/thumb" loading="lazy"></td><td>${esc(f.photo.filename)}</td><td>${esc(f.note) || '<span class="muted">—</span>'}</td><td>${sugText(f.photo_id)}</td></tr>`).join('')}
     </table>` : '<p class="muted">客户还没有选择照片。把分享链接发给客户，他们在「全部照片」里点 ♡ 即可选片。</p>';
+  const extra = [...new Set(D.suggestions.map((x) => x.photo_id))].filter((pid) => !favIds.has(pid)).map((pid) => D.photos.find((p) => p.id === pid)).filter(Boolean);
+  if (extra.length) $('favBox').insertAdjacentHTML('beforeend', `<details class="stattable"><summary>亲友推荐了、但主客户没选的 ${extra.length} 张</summary><table>
+    ${extra.map((p) => `<tr><td><img src="/img/${p.id}/thumb" loading="lazy"></td><td>${esc(p.filename)}</td><td>${sugText(p.id)}</td></tr>`).join('')}</table></details>`);
   if (favs.length) {
     $('copyNames').onclick = () => copy($('favNames').value, `已复制 ${favs.length} 个文件名`);
     $('csv').onclick = () => {
@@ -505,13 +512,57 @@ async function renderGallery(id) {
   $('settings').onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target));
-    body.select_limit = +body.select_limit || 0; body.allow_download = +body.allow_download;
+    body.select_limit = +body.select_limit || 0; for (const k of ['allow_view', 'allow_select', 'allow_download_retouched', 'allow_download_original']) body[k] = e.target[k].checked ? 1 : 0;
     await api('PATCH', '/api/admin/galleries/' + id, body); toast('已保存'); renderGallery(id);
   };
   $('delGallery').onclick = async () => {
     if (prompt(`此操作会永久删除相册及所有照片。\n请输入相册标题「${g.title}」确认：`) !== g.title) return;
     await api('DELETE', '/api/admin/galleries/' + id); location.hash = '';
   };
+}
+
+// ---------- 分享链接 ----------
+const dateOnly = (t) => new Date(t.replace(' ', 'T') + 'Z').toLocaleDateString('zh-CN', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: 'long', day: 'numeric' });
+function linkBadge(g) {
+  if (g.link_problem) return `<span class="badge warn">${{ revoked: '链接已停用', expired: '链接已过期', closed: '未开放' }[g.link_problem]}</span>`;
+  if (!g.has_password && !g.expires_at) return '<span class="badge warn">永久公开</span>';
+  return '';
+}
+function renderShare(g) {
+  const owner = D.actors.find((a) => a.role === 'owner'), guests = D.actors.filter((a) => a.role === 'guest');
+  const pw = freshPw?.id === g.id ? freshPw.pw : '';
+  const row = (a) => `<div class="share" style="margin-bottom:8px"><input readonly value="${shareUrl(a.token)}" aria-label="${esc(a.name)}链接">
+    <button class="btn solid" data-copy="${a.id}">复制链接</button><button class="btn" data-regen="${a.id}">重新生成</button>${a.role === 'guest' ? `<button class="btn ghost" data-rm="${a.id}">删除</button>` : ''}</div>`;
+  const live = !g.link_problem || g.link_problem === 'closed';
+  $('shareBox').innerHTML = `
+    <div class="dlabel">主客户链接 <span class="muted">· 可以选片、提交、下载</span></div>${row(owner)}
+    <div class="dlabel" style="margin-top:18px">亲友链接 <span class="muted">· 只能看照片和推荐，不影响主客户的选片</span></div>
+    ${guests.map((a) => `<div class="muted" style="margin-bottom:4px">${esc(a.name)}</div>${row(a)}`).join('')}
+    <button class="btn small" id="addGuest">＋ 新增亲友链接</button>
+    <div style="border-top:1px solid var(--line);margin-top:20px;padding-top:16px;display:grid;gap:12px;font-size:14px">
+      <div class="row"><span>${!live ? linkBadge(g) : g.expires_at ? `有效到 <b>${dateOnly(g.expires_at)}</b>` : '<b>永久有效</b>'}</span>
+        <select id="expDays" aria-label="有效期"><option value="">改有效期…</option>${[30, 60, 90, 180, 365].map((d) => `<option value="${d}">从今天起 ${d} 天</option>`).join('')}<option value="forever">永久</option></select>
+        ${g.revoked_at ? '<button class="btn small" id="linkRestore">恢复使用</button>' : '<button class="btn small danger" id="linkRevoke">立即停用全部链接</button>'}</div>
+      <div class="row"><span>${pw ? `访问密码：<b>${esc(pw)}</b> <span class="muted">（离开页面后不再显示）</span>` : g.has_password ? '已设密码 <span class="muted">（为了安全不显示，忘了可以重设）</span>' : '<span class="badge warn">没有密码</span> 拿到链接的人都能打开'}</span>
+        <button class="btn small" id="pwSet">${g.has_password ? '重设密码' : '设置密码'}</button>${g.has_password ? '<button class="btn small ghost" id="pwClear">取消密码</button>' : ''}</div>
+    </div>`;
+  const reload = () => renderGallery(g.id);
+  const act = async (url, body, msg) => { try { await api('POST', url, body || {}); toast(msg); reload(); } catch (e) { toast(e.message); } };
+  const byId = (id) => D.actors.find((a) => a.id === +id);
+  $('shareBox').querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(shareUrl(byId(b.dataset.copy).token) + (pw ? `\n密码：${pw}` : ''), pw || !g.has_password ? '链接已复制' : '链接已复制（不含密码）'));
+  $('shareBox').querySelectorAll('[data-regen]').forEach((b) => b.onclick = () => confirm(`重新生成「${byId(b.dataset.regen).name}」的链接？\n旧链接会立即失效，要把新链接再发给对方。`) && act(`/api/admin/actors/${b.dataset.regen}/regenerate`, null, '已换成新链接，旧链接失效'));
+  $('shareBox').querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => confirm(`删除「${byId(b.dataset.rm).name}」的链接？对方会立即打不开，之前的推荐会保留。`) && act(`/api/admin/actors/${b.dataset.rm}/remove`, null, '已删除'));
+  $('addGuest').onclick = () => { const name = prompt('这条链接给谁用？（例如：妈妈、伴娘团）', '亲友'); if (name !== null) act(`/api/admin/galleries/${g.id}/actors`, { name }, '已新增亲友链接'); };
+  $('expDays').onchange = (e) => e.target.value && act(`/api/admin/galleries/${g.id}/link`, { action: 'expire', days: e.target.value === 'forever' ? null : +e.target.value }, '有效期已更新');
+  if ($('linkRevoke')) $('linkRevoke').onclick = () => confirm('立即停用这个相册的全部链接？客户和亲友会马上打不开，已打开的页面也不能再下载或提交。之后可以恢复。') && act(`/api/admin/galleries/${g.id}/link`, { action: 'revoke' }, '全部链接已停用');
+  if ($('linkRestore')) $('linkRestore').onclick = () => act(`/api/admin/galleries/${g.id}/link`, { action: 'restore' }, '链接已恢复');
+  $('pwSet').onclick = async () => {
+    const v = prompt('新密码（至少 4 位）。留空会自动产生 6 位数字：', '');
+    if (v === null) return;
+    try { const r = await api('POST', `/api/admin/galleries/${g.id}/password`, v.trim() ? { password: v } : { generate: true }); freshPw = { id: g.id, pw: r.password }; toast('密码已更新，客户要用新密码重新进入'); reload(); }
+    catch (e) { toast(e.message); }
+  };
+  if ($('pwClear')) $('pwClear').onclick = () => { if (confirm('取消密码？拿到链接的人都能打开。')) { freshPw = null; act(`/api/admin/galleries/${g.id}/password`, { password: '' }, '已取消密码'); } };
 }
 
 // ---------- 相册设计 ----------
@@ -797,6 +848,27 @@ function siteStatsExtra(s) {
       || '<tr><td colspan="6" class="muted">还没有相册被客户打开过</td></tr>'}</tbody></table>
     ${s.since ? `<p class="muted" style="margin:10px 0 0">从 ${esc(s.since)} 开始统计</p>` : ''}</div>`;
 }
+const ACTION = {
+  gallery_create: '建立相册', password_set: '设置密码', password_clear: '取消密码', auth_fail: '输错密码', auth_blocked: '输错太多次，被暂时锁住',
+  link_revoke: '停用全部链接', link_restore: '恢复链接', link_expire: '更改有效期', actor_add: '新增亲友链接', actor_regenerate: '重新生成链接', actor_remove: '删除亲友链接',
+  settings: '更改设置', select: '选了', unselect: '取消选择', note: '修改备注', submit: '提交选片', selection_unlock: '解锁选片',
+  suggest: '推荐', unsuggest: '取消推荐', suggest_note: '修改推荐留言', photo_upload: '上传', photo_replace: '替换成新版本', photo_delete: '删除照片',
+  revision_mark: '标记需要微调', revision_note: '修改微调说明', revision_unmark: '取消微调', revision_submit: '提交微调', revision_unlock: '解锁微调', revision_reset: '清空本轮微调',
+};
+const SETTING = { title: '标题', subtitle: '副标题', event_date: '拍摄日期', select_limit: '可选张数', cover_photo_id: '封面', allow_view: '允许查看', allow_select: '允许选片', allow_download_original: '下载原片', allow_download_retouched: '下载精修', offer_retouch: '提供精修', submitted_at: '提交状态' };
+const parse = (v) => { try { return JSON.parse(v); } catch { return v; } };
+function auditDetail(r) {
+  const b = parse(r.before), a = parse(r.after);
+  if (r.action === 'submit' || r.action === 'revision_submit') return `${a.length} 张${a[0]?.filename ? '：' + a.map((x) => x.filename).join('、') : ''}`;
+  if (r.action === 'settings') return Object.keys(a).map((k) => `${SETTING[k] || k}：${b[k] ?? '无'} → ${a[k] ?? '无'}`).join('；');
+  if (r.action === 'link_expire') return `${b.expires_at ? dateOnly(b.expires_at) : '永久'} → ${a.expires_at ? dateOnly(a.expires_at) : '永久'}`;
+  if (/note$/.test(r.action)) return `「${r.before || '空'}」→「${r.after || '空'}」`;
+  if (['actor_add', 'actor_regenerate', 'actor_remove'].includes(r.action)) return r.after;
+  if (r.action === 'photo_delete') return r.before;
+  return r.after && ['select', 'suggest', 'revision_mark'].includes(r.action) ? `备注「${r.after}」` : '';
+}
+const auditTable = (list) => `<details class="stattable" style="margin-top:20px"><summary>操作记录（最近 ${list.length} 条）</summary><div style="max-height:420px;overflow:auto"><table><tbody>
+  ${list.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td style="white-space:nowrap">${esc(r.actor_name)}</td><td>${ACTION[r.action] || esc(r.action)} ${esc(r.filename || '')} <span class="muted">${esc(auditDetail(r))}</span></td></tr>`).join('') || '<tr><td class="muted">暂无</td></tr>'}</tbody></table></div></details>`;
 function galleryStatsExtra(s) {
   return `
     <p class="muted" style="margin:16px 0 0">${s.first_visit ? `客户第一次打开：<b style="color:var(--ink)">${esc(s.first_visit)}</b> · 最近一次：<b style="color:var(--ink)">${esc(s.last_visit)}</b> · 累计访问 ${s.all_visits} 次、${s.all_visitors} 位访客` : '客户还没有打开过这个相册'}</p>
@@ -805,7 +877,7 @@ function galleryStatsExtra(s) {
         ${s.top_photos.length ? `<div class="topph">${s.top_photos.map((p) => `<div class="thumb" style="background-image:url(/img/${p.id}/thumb)" title="${esc(p.filename)}"><div class="fn">👁 ${p.views}${p.downloads ? ` · ⬇ ${p.downloads}` : ''}</div></div>`).join('')}</div>` : '<p class="muted">暂无</p>'}</div>
       <div><div class="dlabel">最近动态</div>
         ${s.recent.length ? `<div style="max-height:320px;overflow:auto"><table><tbody>${s.recent.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td>${TYPE_LABEL[r.type] || r.type}${r.type === 'zip' ? ` <span class="muted">${esc(r.detail)}</span>` : r.type === 'download' ? ` <span class="muted">${esc(r.filename || '')}</span>` : ''}</td><td class="muted">${DEV_LABEL[r.device] || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">暂无</p>'}</div>
-    </div>`;
+    </div>${auditTable(s.audit)}`;
 }
 // 每日柱状图（单一系列：访问次数），悬停显示当天全部数字
 function drawBars(el, daily) {
