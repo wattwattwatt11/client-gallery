@@ -801,6 +801,7 @@ app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, upload.s
 // 上传了新版本：待处理的微调自动变成「已更新，待客户确认」
 function tweakUpdated(p, v) {
   if (!q("UPDATE revisions SET status = 'updated', done_at = datetime('now'), resolved_version = ? WHERE photo_id = ? AND done_at IS NULL").run(v, p.id).changes) return;
+  q("UPDATE messages SET read_at = datetime('now') WHERE photo_id = ? AND read_at IS NULL").run(p.id);
   flow.message(p.gallery_id, p.id, 'tweak', 'system', '', `已更新到第 ${v} 版`, v);
   finishTweaks(p.gallery_id);
 }
