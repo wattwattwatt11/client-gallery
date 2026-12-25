@@ -15,6 +15,7 @@ const versions = require('./lib/versions');
 const workflow = require('./lib/workflow');
 const branding = require('./lib/brand');
 const EN = require('./public/gallery-en.js');
+const adminEn = require('./lib/admin-en.js');
 
 // 读取同目录下的 .env（管理员密码等配置）
 try { process.loadEnvFile(path.join(__dirname, '.env')); } catch {}
@@ -362,12 +363,13 @@ function audit(req, gid, action, { photo = null, before = null, after = null } =
 // ---------- 页面 ----------
 // Cloudflare 会让浏览器缓存 CSS 4 小时；给 CSS 和英文字典加上内容指纹，更新后客户立即拿到新样式
 const stamp = (html, name) => html.replace(`"/${name}"`, `"/${name}?v=${crypto.createHash('md5').update(fs.readFileSync(path.join(__dirname, 'public', name))).digest('hex').slice(0, 8)}"`);
-const page = (name) => {
+const page = (name, toEnglish) => {
   const html = ['style.css', 'gallery-en.js'].reduce(stamp, fs.readFileSync(path.join(__dirname, 'public', name), 'utf8'));
-  return (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(html);
+  const english = toEnglish && toEnglish(html);
+  return (req, res) => res.set({ 'Cache-Control': 'no-cache', Vary: 'Cookie' }).type('html').send(english && req.cookies.admin_lang === 'en' ? english : html);
 };
 app.get('/', (req, res) => res.redirect('/admin'));
-app.get('/admin', page('admin.html'));
+app.get('/admin', page('admin.html', adminEn.page));
 app.get('/g/:gid', page('gallery.html'));
 
 // ---------- 管理员 ----------

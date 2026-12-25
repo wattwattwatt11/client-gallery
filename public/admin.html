@@ -163,7 +163,9 @@
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   @media (max-width: 760px) { .cols2 { grid-template-columns: 1fr; } .hide-sm { display: none; } }
   @media (max-width: 860px) { .design { grid-template-columns: 1fr; } }
-  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } .wrap { padding: 20px 16px 60px; } }
+  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } .wrap { padding: 20px 16px 60px; }
+    header.top .bar { flex-wrap: wrap; padding: 12px 16px; gap: 4px 12px; } header.top h1 { font-size: 22px; white-space: nowrap; } header.top .row { gap: 0; margin-left: -10px; } header.top .btn { padding-left: 10px; padding-right: 10px; }
+    td .btn { white-space: normal; padding-left: 8px; padding-right: 8px; } td { overflow-wrap: anywhere; } td img { width: 48px; height: 36px; } }
 </style>
 </head>
 <body>
@@ -173,6 +175,7 @@
     <h1>Gallery Admin</h1>
     <div class="field"><input type="password" id="loginPw" placeholder="管理员密码" autofocus required></div>
     <button class="btn solid" style="width:100%">登录</button>
+    <button type="button" class="btn ghost small" data-lang style="margin-top:14px">English</button>
     <p class="muted" id="loginErr"></p>
   </form>
 </div>
@@ -180,7 +183,7 @@
 <div id="app" class="hidden">
   <header class="top"><div class="bar">
     <h1 onclick="location.hash=''">Gallery Admin</h1>
-    <div class="row"><button class="btn ghost small" id="brandCfg">品牌设置</button><button class="btn ghost small" id="notifCfg">通知设置</button><button class="btn ghost small" id="logout">退出</button></div>
+    <div class="row"><button class="btn ghost small" data-lang>English</button><button class="btn ghost small" id="brandCfg">品牌设置</button><button class="btn ghost small" id="notifCfg">通知设置</button><button class="btn ghost small" id="logout">退出</button></div>
   </div></header>
   <div class="wrap" id="view"></div>
 </div>
@@ -281,12 +284,14 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 服务器送来的中文句子；英文版会换成翻译用的函数（lib/admin-en.js）
+const T = (s) => s;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && !url.endsWith('/login')) { showLogin(); throw new Error('请先登录'); }
-  if (!r.ok) throw new Error(data.error || '出错了');
+  if (!r.ok) throw new Error(T(data.error) || '出错了');
   return data;
 }
 const fmtSize = (b) => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : (b / 1e6).toFixed(1) + ' MB';
@@ -299,6 +304,11 @@ $('loginForm').onsubmit = async (e) => {
   try { await api('POST', '/api/admin/login', { password: $('loginPw').value }); $('login').classList.add('hidden'); start(); }
   catch (err) { $('loginErr').textContent = err.message; }
 };
+// 语言记在这台设备上，重新打开页面由服务器送出对应的版本
+document.querySelectorAll('[data-lang]').forEach((b) => b.onclick = () => {
+  document.cookie = `admin_lang=${document.documentElement.lang === 'en' ? 'zh' : 'en'};path=/;max-age=31536000;samesite=lax`;
+  location.reload();
+});
 $('logout').onclick = async () => { await api('POST', '/api/admin/logout'); showLogin(); };
 
 async function start() {
@@ -337,7 +347,7 @@ async function renderList() {
     <div class="row between"><div><h2>我的相册</h2><div class="muted">${box.live.length} 个相册</div></div>
       <button class="btn solid" id="newBtn">＋ 新建相册</button></div>
     <div class="panel" id="todos" style="margin-top:24px"><h3 style="margin-bottom:${todos.length ? 14 : 0}px">待处理 ${todos.length || ''}</h3>
-      ${todos.map((t) => `<button class="todo" data-go="${t.g.id}/${PART[t.type]}"><span><b>${esc(t.g.title)}</b> · ${esc(t.text)}</span><span class="muted">${t.type === 'change' && t.g.change_request_note ? '「' + esc(t.g.change_request_note.slice(0, 30)) + '」' : '去处理 →'}</span></button>`).join('') || '<p class="muted" style="margin:10px 0 0">目前没有要处理的事。</p>'}</div>
+      ${todos.map((t) => `<button class="todo" data-go="${t.g.id}/${PART[t.type]}"><span><b>${esc(t.g.title)}</b> · ${esc(T(t.text))}</span><span class="muted">${t.type === 'change' && t.g.change_request_note ? '「' + esc(t.g.change_request_note.slice(0, 30)) + '」' : '去处理 →'}</span></button>`).join('') || '<p class="muted" style="margin:10px 0 0">目前没有要处理的事。</p>'}</div>
     <div class="panel hidden" id="notifs"></div>
     <div class="lbar"><div class="seg" id="boxSeg">${[['live', '进行中'], ['arch', '归档'], ['trash', '回收站']].map(([k, t]) => `<button data-v="${k}">${t} ${box[k].length}</button>`).join('')}</div>
       <input id="lq" type="search" placeholder="搜索相册，或照片文件名、文件夹、备注" aria-label="搜索相册和照片">
@@ -385,7 +395,7 @@ function cardHtml(g) {
   const hot = g.todos[0], dl = g.download && { done: '已下载', ready: '打包好未下载', preparing: '打包中', failed: '下载失败', expired: '下载过期' }[g.download.status];
   return `<div class="card" data-id="${g.id}" tabindex="0"><div class="cover" style="${g.cover_id ? `background-image:url(/img/${g.cover_id}/thumb)` : ''}"></div>
     <div class="body"><div class="t">${esc(g.title)}</div><div class="muted" style="margin-bottom:8px">${esc(g.event_date || '')} ${esc(g.subtitle || '')}</div>
-      <p class="next ${hot ? 'hot' : ''}">${esc(hot ? hot.text : g.status)}${g.todos.length > 1 ? ` <span class="muted">等 ${g.todos.length} 件</span>` : ''}</p>
+      <p class="next ${hot ? 'hot' : ''}">${esc(T(hot ? hot.text : g.status))}${g.todos.length > 1 ? ` <span class="muted">等 ${g.todos.length} 件</span>` : ''}</p>
       ${linkBadge(g)}<span class="badge">原片 ${g.original_count}</span><span class="badge">精修 ${g.retouched_count}</span>${g.selected && g.offer_retouch ? `<span class="badge ${g.covered >= g.selected ? 'ok' : ''}">完成 ${g.covered} / ${g.selected}</span>` : ''}${g.unread ? `<span class="badge warn">未读备注 ${g.unread}</span>` : ''}
       <div class="foot">${g.last_activity ? `客户最后活动 ${local(g.last_activity)}` : '客户还没打开过'}${dl ? ' · ' + dl : ''}</div></div></div>`;
 }
@@ -401,8 +411,8 @@ async function renderNotifs() {
   box.classList.toggle('hidden', !fresh.length);
   if (!fresh.length) return;
   const open = box.querySelector('details')?.open;
-  box.innerHTML = `<details class="stattable" style="margin:0" ${open ? 'open' : ''}><summary>未读通知 ${unread} · 最新：${esc(fresh[0].title)}</summary><div style="text-align:right"><button class="btn small ghost" id="readAll">全部标为已读</button></div>
-    <table class="rank"><tbody>${fresh.map((n) => `<tr data-n="${n.id}" data-g="${n.gallery_id || ''}" tabindex="0"><td><b style="font-weight:500">${esc(n.title)}</b><br><span class="muted">${esc(n.body)}${n.email_status === 'failed' ? ' · 邮件没寄出去' : ''}</span></td><td class="muted num" style="white-space:nowrap">${esc(n.time)}</td></tr>`).join('')}</tbody></table></details>`;
+  box.innerHTML = `<details class="stattable" style="margin:0" ${open ? 'open' : ''}><summary>未读通知 ${unread} · 最新：${esc(T(fresh[0].title))}</summary><div style="text-align:right"><button class="btn small ghost" id="readAll">全部标为已读</button></div>
+    <table class="rank"><tbody>${fresh.map((n) => `<tr data-n="${n.id}" data-g="${n.gallery_id || ''}" tabindex="0"><td><b style="font-weight:500">${esc(T(n.title))}</b><br><span class="muted">${esc(T(n.body))}${n.email_status === 'failed' ? ' · 邮件没寄出去' : ''}</span></td><td class="muted num" style="white-space:nowrap">${esc(n.time)}</td></tr>`).join('')}</tbody></table></details>`;
   $('readAll').onclick = async () => { await api('POST', '/api/admin/notifications/read', {}); renderNotifs(); };
   box.querySelectorAll('[data-n]').forEach((tr) => {
     tr.onclick = async () => { await api('POST', '/api/admin/notifications/read', { id: +tr.dataset.n }); tr.dataset.g ? location.hash = tr.dataset.g : renderNotifs(); };
@@ -438,7 +448,7 @@ $('brandForm').elements.name.oninput = (e) => { B.name = e.target.value; paintBr
 $('logoUp').onclick = () => pickFile(async (f) => {
   const fd = new FormData(); fd.append('file', f);
   const r = await fetch('/api/admin/brand/logo', { method: 'POST', body: fd }), d = await r.json().catch(() => ({}));
-  if (!r.ok) return toast(d.error || '上传失败');
+  if (!r.ok) return toast(T(d.error) || '上传失败');
   B.logo = d.logo; B.logo_alpha = d.logo_alpha; paintBrand(); toast(d.logo_alpha ? 'Logo 已更新' : 'Logo 已更新。它没有透明背景，所以不会放在封面照片上');
 });
 $('logoDel').onclick = async () => { try { await api('DELETE', '/api/admin/brand/logo'); B.logo = ''; paintBrand(); toast('Logo 已移除'); } catch (e) { toast(e.message); } };
@@ -484,7 +494,7 @@ async function renderGallery(id, part) {
       <a class="btn" href="/g/${g.id}" target="_blank">预览客户页面 ↗</a>
     </div>
 
-    ${g.todos.length ? `<div class="panel"><h3 style="margin-bottom:10px">待处理</h3>${g.todos.map((t) => `<button class="todo" data-part="${PART[t.type]}"><span>${esc(t.text)}</span><span class="muted">去处理 →</span></button>`).join('')}</div>` : ''}
+    ${g.todos.length ? `<div class="panel"><h3 style="margin-bottom:10px">待处理</h3>${g.todos.map((t) => `<button class="todo" data-part="${PART[t.type]}"><span>${esc(T(t.text))}</span><span class="muted">去处理 →</span></button>`).join('')}</div>` : ''}
 
     <div class="panel" id="sharePanel">
       <h3>分享给客户</h3>
@@ -598,7 +608,7 @@ async function renderGallery(id, part) {
   document.querySelectorAll('.tabs2 button').forEach((b) => b.onclick = () => { setTab = b.dataset.s; renderGallery(id); });
 
   // 选片
-  const sugText = (pid) => D.suggestions.filter((x) => x.photo_id === pid).map((x) => `${esc(x.name)}${x.note ? '：' + esc(x.note) : ''}`).join('<br>') || '<span class="muted">—</span>';
+  const sugText = (pid) => D.suggestions.filter((x) => x.photo_id === pid).map((x) => `${esc(T(x.name))}${x.note ? '：' + esc(x.note) : ''}`).join('<br>') || '<span class="muted">—</span>';
   const favs = D.favorites.map((f) => ({ ...f, photo: D.photos.find((p) => p.id === f.photo_id) })).filter((f) => f.photo)
     .sort((a, b) => a.photo.filename.localeCompare(b.photo.filename, undefined, { numeric: true }));
   const names = favs.map((f) => f.photo.filename.replace(/\.[^.]+$/, ''));
@@ -760,7 +770,7 @@ const fresh = (m) => m.role === 'owner' && !m.read_at;
 const talk = (pid) => D.messages.filter((m) => m.photo_id === pid);
 function chat(pid, draft) {
   const list = talk(pid);
-  const html = list.map((m) => `<p class="${fresh(m) ? 'new' : m.role === 'system' ? 'sys' : ''}">${m.role === 'admin' ? '<b>你：</b>' : ''}${esc(m.body)} <span class="muted">${esc(m.time.slice(5))}</span></p>`).join('');
+  const html = list.map((m) => `<p class="${fresh(m) ? 'new' : m.role === 'system' ? 'sys' : ''}">${m.role === 'admin' ? '<b>你：</b>' : ''}${esc(m.role === 'system' ? T(m.body) : m.body)} <span class="muted">${esc(m.time.slice(5))}</span></p>`).join('');
   const pend = draft && !list.some((m) => m.role === 'owner' && m.body === draft) ? `<p>${esc(draft)} <span class="muted">（还没提交）</span></p>` : '';
   return `<div class="chat">${html + pend || '<span class="muted">—</span>'}${html || pend ? `<div class="rowops"><button class="btn small ghost" data-reply="${pid}">回复</button></div>` : ''}</div>`;
 }
@@ -774,7 +784,7 @@ function bindTalk(id) {
 const filterBar = (kind, map, now, list) => `<div class="fbar">${Object.entries(map).map(([k, [t, f]]) => `<button class="fchip ${k === now ? 'active' : ''}" data-kind="${kind}" data-fk="${k}">${t}<span>${list.filter(f).length}</span></button>`).join('')}${list.some(map.new[1]) ? '<button class="btn small ghost" data-readall>备注全部标为已读</button>' : ''}</div>`;
 function roundsHtml(kind) {
   const list = D.rounds.filter((r) => r.kind === kind); if (!list.length) return '';
-  return `<details class="stattable" style="margin-top:16px"><summary>每一轮的记录（${list.length}）</summary>${list.map((r) => `<div class="round"><b>第 ${r.number} 轮</b> · ${r.items.length} 张 · ${r.submitted_at ? `${local(r.submitted_at)} ${esc(r.actor_name)}提交` : '客户没提交，由你归档'}${r.closed_at ? '' : ' · 目前这一轮'}
+  return `<details class="stattable" style="margin-top:16px"><summary>每一轮的记录（${list.length}）</summary>${list.map((r) => `<div class="round"><b>第 ${r.number} 轮</b> · ${r.items.length} 张 · ${r.submitted_at ? `${local(r.submitted_at)} ${esc(T(r.actor_name))}提交` : '客户没提交，由你归档'}${r.closed_at ? '' : ' · 目前这一轮'}
     ${[['added', '新增'], ['removed', '拿掉'], ['renoted', '改了备注']].filter(([k]) => r[k]?.length).map(([k, t]) => `<div class="muted">${t}：${esc(r[k].join('、'))}</div>`).join('')}
     <details><summary>当时的名单</summary>${r.items.map((i) => `<div>${esc(i.filename)}${i.version > 1 ? ` <span class="muted">第 ${i.version} 版</span>` : ''}${i.note ? '：' + esc(i.note) : ''}${i.status && TWEAK[i.status] ? ` <span class="muted">· ${TWEAK[i.status][0]}</span>` : ''}</div>`).join('')}</details></div>`).join('')}</details>`;
 }
@@ -787,7 +797,7 @@ async function uploadOne(id, f, query) {
   try {
     const set = query.startsWith('replace=') ? D.photos.find((p) => p.id === +query.slice(8)).set_name : 'retouched';
     const r = await fetch(`/api/admin/galleries/${id}/photos?set=${set}&${query}`, { method: 'POST', body: fd }), d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || '上传失败');
+    if (!r.ok) throw new Error(T(d.error) || '上传失败');
     toast(d.unchanged ? '这个文件和现在的一模一样，没有更新' : d.version > 1 ? `已更新到第 ${d.version} 版` : '已上传');
     if ($('photoDlg').open) $('photoDlg').close();
     renderGallery(id);
@@ -827,13 +837,13 @@ function linkBadge(g) {
 function renderShare(g) {
   const owner = D.actors.find((a) => a.role === 'owner'), guests = D.actors.filter((a) => a.role === 'guest');
   const pw = freshPw?.id === g.id ? freshPw.pw : '';
-  const row = (a) => `<div class="share" style="margin-bottom:8px"><input readonly value="${shareUrl(a.token)}" aria-label="${esc(a.name)}链接">
+  const row = (a) => `<div class="share" style="margin-bottom:8px"><input readonly value="${shareUrl(a.token)}" aria-label="${esc(T(a.name))}链接">
     <button class="btn solid" data-copy="${a.id}">复制链接</button><button class="btn" data-regen="${a.id}">重新生成</button>${a.role === 'guest' ? `<button class="btn ghost" data-rm="${a.id}">删除</button>` : ''}</div>`;
   const live = !g.link_problem || g.link_problem === 'closed';
   $('shareBox').innerHTML = `
     <div class="dlabel">主客户链接 <span class="muted">· 可以选片、提交、下载</span></div>${row(owner)}
     <div class="dlabel" style="margin-top:18px">亲友链接 <span class="muted">· 只能看照片和推荐，不影响主客户的选片</span></div>
-    ${guests.map((a) => `<div class="muted" style="margin-bottom:4px">${esc(a.name)}</div>${row(a)}`).join('')}
+    ${guests.map((a) => `<div class="muted" style="margin-bottom:4px">${esc(T(a.name))}</div>${row(a)}`).join('')}
     <button class="btn small" id="addGuest">＋ 新增亲友链接</button>
     <div style="border-top:1px solid var(--line);margin-top:20px;padding-top:16px;display:grid;gap:12px;font-size:14px">
       <div class="row"><span>${!live ? linkBadge(g) : g.expires_at ? `有效到 <b>${dateOnly(g.expires_at)}</b>` : '<b>永久有效</b>'}</span>
@@ -846,8 +856,8 @@ function renderShare(g) {
   const act = async (url, body, msg) => { try { await api('POST', url, body || {}); toast(msg); reload(); } catch (e) { toast(e.message); } };
   const byId = (id) => D.actors.find((a) => a.id === +id);
   $('shareBox').querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(shareUrl(byId(b.dataset.copy).token) + (pw ? `\n密码：${pw}` : ''), pw || !g.has_password ? '链接已复制' : '链接已复制（不含密码）'));
-  $('shareBox').querySelectorAll('[data-regen]').forEach((b) => b.onclick = () => confirm(`重新生成「${byId(b.dataset.regen).name}」的链接？\n旧链接会立即失效，要把新链接再发给对方。`) && act(`/api/admin/actors/${b.dataset.regen}/regenerate`, null, '已换成新链接，旧链接失效'));
-  $('shareBox').querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => confirm(`删除「${byId(b.dataset.rm).name}」的链接？对方会立即打不开，之前的推荐会保留。`) && act(`/api/admin/actors/${b.dataset.rm}/remove`, null, '已删除'));
+  $('shareBox').querySelectorAll('[data-regen]').forEach((b) => b.onclick = () => confirm(`重新生成「${T(byId(b.dataset.regen).name)}」的链接？\n旧链接会立即失效，要把新链接再发给对方。`) && act(`/api/admin/actors/${b.dataset.regen}/regenerate`, null, '已换成新链接，旧链接失效'));
+  $('shareBox').querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => confirm(`删除「${T(byId(b.dataset.rm).name)}」的链接？对方会立即打不开，之前的推荐会保留。`) && act(`/api/admin/actors/${b.dataset.rm}/remove`, null, '已删除'));
   $('addGuest').onclick = () => { const name = prompt('这条链接给谁用？（例如：妈妈、伴娘团）', '亲友'); if (name !== null) act(`/api/admin/galleries/${g.id}/actors`, { name }, '已新增亲友链接'); };
   $('expDays').onchange = (e) => e.target.value && act(`/api/admin/galleries/${g.id}/link`, { action: 'expire', days: e.target.value === 'forever' ? null : +e.target.value }, '有效期已更新');
   if ($('linkRevoke')) $('linkRevoke').onclick = () => confirm('立即停用这个相册的全部链接？客户和亲友会马上打不开，已打开的页面也不能再下载或提交。之后可以恢复。') && act(`/api/admin/galleries/${g.id}/link`, { action: 'revoke' }, '全部链接已停用');
@@ -1074,7 +1084,7 @@ async function uploadFiles(id, files) {
       try {
         const r = await fetch(`/api/admin/galleries/${id}/photos?set=${set}${folderParam}`, { method: 'POST', body: fd });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) failed.push(f.name + '：' + (d.error || r.status)); else if (d.unchanged) same++;
+        if (!r.ok) failed.push(f.name + '：' + (T(d.error) || r.status)); else if (d.unchanged) same++;
       } catch (e) { failed.push(f.name + '：网络错误'); }
       done++; update();
     }
@@ -1165,20 +1175,21 @@ function auditDetail(r) {
   if (r.action === 'link_expire') return `${b.expires_at ? dateOnly(b.expires_at) : '永久'} → ${a.expires_at ? dateOnly(a.expires_at) : '永久'}`;
   if (r.action === 'photo_replace' && a?.version) return `第 ${b.version} 版 → 第 ${a.version} 版${a.filename !== b.filename ? `（原名 ${b.filename}）` : ''}`;
   if (r.action === 'revision_status') return `${TWEAK[r.before]?.[0] || ''} → ${TWEAK[r.after]?.[0] || ''}`;
-  if (r.action === 'version_restore') return `${r.before} → ${r.after}`;
+  if (r.action === 'version_restore') return `${T(r.before)} → ${T(r.after)}`;
   if (r.action === 'photo_merge') return `${r.after} → ${r.before}`;
-  if (['reply', 'message', 'change_request', 'photo_link'].includes(r.action) || r.action.startsWith('ev_zip')) return r.after || '';
+  if (r.action === 'photo_link' || r.action.startsWith('ev_zip')) return T(r.after) || '';
+  if (['reply', 'message', 'change_request'].includes(r.action)) return r.after || '';
   if (/note$/.test(r.action)) return `「${r.before || '空'}」→「${r.after || '空'}」`;
-  if (['actor_add', 'actor_regenerate', 'actor_remove'].includes(r.action)) return r.after;
+  if (['actor_add', 'actor_regenerate', 'actor_remove'].includes(r.action)) return T(r.after);
   if (r.action === 'photo_delete') return r.before;
   return r.after && ['select', 'suggest', 'revision_mark'].includes(r.action) ? `备注「${r.after}」` : '';
 }
 const JOB = { preparing: '准备中', ready: '等待下载', done: '已完成', failed: '失败', expired: '已过期' };
 const jobTable = (list) => (list.length ? `<div style="margin-top:24px"><div class="dlabel">打包下载任务 <span class="muted">· 重复点击会合并成同一个任务</span></div><div style="max-height:320px;overflow:auto"><table><thead><tr><th>时间</th><th>谁</th><th>内容</th><th>状态</th></tr></thead><tbody>
-  ${list.map((j) => `<tr><td class="muted" style="white-space:nowrap">${esc(j.time)}</td><td>${esc(j.actor_name)}<br><span class="muted">${DEV_LABEL[j.device] || ''}</span></td><td>${esc(j.label)}<br><span class="muted">${j.file_count} 张 · ${fmtSize(j.total_bytes)}</span></td>
-    <td><span class="badge ${j.status === 'done' ? 'ok' : j.status === 'failed' ? 'warn' : ''}">${JOB[j.status]}</span>${j.parts > 1 ? ` <span class="muted">${j.sent}/${j.parts} 卷</span>` : ''}<br><span class="muted">${[j.done, j.error && esc(j.error), j.interrupted && `中途断线 ${j.interrupted} 次`, j.clicks > 1 && `点了 ${j.clicks} 次`].filter(Boolean).join(' · ')}</span></td></tr>`).join('')}</tbody></table></div></div>` : '');
+  ${list.map((j) => `<tr><td class="muted" style="white-space:nowrap">${esc(j.time)}</td><td>${esc(T(j.actor_name))}<br><span class="muted">${DEV_LABEL[j.device] || ''}</span></td><td>${esc(T(j.label))}<br><span class="muted">${j.file_count} 张 · ${fmtSize(j.total_bytes)}</span></td>
+    <td><span class="badge ${j.status === 'done' ? 'ok' : j.status === 'failed' ? 'warn' : ''}">${JOB[j.status]}</span>${j.parts > 1 ? ` <span class="muted">${j.sent}/${j.parts} 卷</span>` : ''}<br><span class="muted">${[j.done, j.error && esc(T(j.error)), j.interrupted && `中途断线 ${j.interrupted} 次`, j.clicks > 1 && `点了 ${j.clicks} 次`].filter(Boolean).join(' · ')}</span></td></tr>`).join('')}</tbody></table></div></div>` : '');
 const auditTable = (list) => `<details class="stattable" style="margin-top:20px"><summary>完整时间线（最近 ${list.length} 条）</summary><div style="max-height:420px;overflow:auto"><table><tbody>
-  ${list.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td style="white-space:nowrap">${esc(r.actor_name)}</td><td>${ACTION[r.action] || esc(r.action)} ${esc(r.filename || '')} <span class="muted">${esc(auditDetail(r))}</span></td></tr>`).join('') || '<tr><td class="muted">暂无</td></tr>'}</tbody></table></div></details>`;
+  ${list.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td style="white-space:nowrap">${esc(T(r.actor_name))}</td><td>${ACTION[r.action] || esc(r.action)} ${esc(r.filename || '')} <span class="muted">${esc(auditDetail(r))}</span></td></tr>`).join('') || '<tr><td class="muted">暂无</td></tr>'}</tbody></table></div></details>`;
 function galleryStatsExtra(s) {
   return `
     <p class="muted" style="margin:16px 0 0">${s.first_visit ? `客户第一次打开：<b style="color:var(--ink)">${esc(s.first_visit)}</b> · 最近一次：<b style="color:var(--ink)">${esc(s.last_visit)}</b> · 累计访问 ${s.all_visits} 次、${s.all_visitors} 位访客` : '客户还没有打开过这个相册'}</p>
@@ -1186,7 +1197,7 @@ function galleryStatsExtra(s) {
       <div><div class="dlabel">被放大看最多的照片 <span class="muted">（累计）</span></div>
         ${s.top_photos.length ? `<div class="topph">${s.top_photos.map((p) => `<div class="thumb" style="background-image:url(/img/${p.id}/thumb)" title="${esc(p.filename)}"><div class="fn">👁 ${p.views}${p.downloads ? ` · ⬇ ${p.downloads}` : ''}</div></div>`).join('')}</div>` : '<p class="muted">暂无</p>'}</div>
       <div><div class="dlabel">最近动态</div>
-        ${s.recent.length ? `<div style="max-height:320px;overflow:auto"><table><tbody>${s.recent.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td>${TYPE_LABEL[r.type] || r.type}${r.type.startsWith('zip') ? ` <span class="muted">${esc(r.detail)}</span>` : r.type === 'download' ? ` <span class="muted">${esc(r.filename || '')}</span>` : ''}</td><td class="muted">${DEV_LABEL[r.device] || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">暂无</p>'}</div>
+        ${s.recent.length ? `<div style="max-height:320px;overflow:auto"><table><tbody>${s.recent.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td>${TYPE_LABEL[r.type] || r.type}${r.type.startsWith('zip') ? ` <span class="muted">${esc(T(r.detail))}</span>` : r.type === 'download' ? ` <span class="muted">${esc(r.filename || '')}</span>` : ''}</td><td class="muted">${DEV_LABEL[r.device] || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">暂无</p>'}</div>
     </div>${jobTable(s.jobs)}${auditTable(s.audit)}`;
 }
 // 每日柱状图（单一系列：访问次数），悬停显示当天全部数字
