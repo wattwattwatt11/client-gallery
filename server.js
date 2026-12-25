@@ -13,6 +13,8 @@ const downloads = require('./lib/downloads');
 const notify = require('./lib/notify');
 const versions = require('./lib/versions');
 const workflow = require('./lib/workflow');
+const branding = require('./lib/brand');
+const EN = require('./public/gallery-en.js');
 
 // 读取同目录下的 .env（管理员密码等配置）
 try { process.loadEnvFile(path.join(__dirname, '.env')); } catch {}
@@ -74,6 +76,8 @@ const DESIGN = {
   grid_style: { default: 'justified', values: ['masonry', 'justified', 'square'] },
   thumb_size: { default: 'regular', values: ['small', 'regular', 'large'] },
   grid_spacing: { default: 'regular', values: ['regular', 'large'] },
+  theme: { default: 'auto', values: ['auto', ...Object.keys(branding.THEMES)] }, // auto = 跟随品牌设置
+  lang: { default: 'zh', values: ['zh', 'en'] },
 };
 const galleryCols = db.prepare('PRAGMA table_info(galleries)').all().map((c) => c.name);
 for (const [col, { default: def }] of Object.entries(DESIGN)) {
@@ -222,6 +226,7 @@ downloads.migrate(db);
 notify.migrate(db);
 versions.migrate(db);
 const firstWorkflow = workflow.migrate(db);
+branding.migrate(db);
 
 // 图片网址带上版本号：同名照片替换后浏览器会重新下载，不会显示旧图
 const ver = (p) => String(p.stored || '').slice(0, 8);
@@ -276,6 +281,7 @@ function checkDelivered(gid, notifyMe = true) {
 }
 
 const notices = notify.create({ q, env: process.env });
+const brand = branding.create({ setting: notices.setting, setSetting: notices.setSetting, dir: path.join(DATA_DIR, 'brand') });
 // 客户连续修改备注时，每 10 分钟合并成一条
 function noteNotice(req, what) {
   const g = req.gallery;
@@ -320,7 +326,8 @@ function resolveLink(req) {
 }
 function loadClient(req, res, next) {
   const { g, actor, problem } = resolveLink(req);
-  if (problem) return res.status(problem.status).json({ error: problem.message, code: problem.error });
+  // 链接停用或过期时，让客户看得到怎么联系摄影师
+  if (problem) return res.status(problem.status).json({ error: problem.message, code: problem.error, ...(g && actor ? { lang: g.lang, look: brand.look(g), brand: brand.view(g) } : {}) });
   req.gallery = g; req.actor = actor;
   next();
 }
@@ -353,10 +360,10 @@ function audit(req, gid, action, { photo = null, before = null, after = null } =
 }
 
 // ---------- 页面 ----------
-// Cloudflare 会让浏览器缓存 CSS 4 小时；给 style.css 加上内容指纹，更新后客户立即拿到新样式
-const cssVersion = crypto.createHash('md5').update(fs.readFileSync(path.join(__dirname, 'public', 'style.css'))).digest('hex').slice(0, 8);
+// Cloudflare 会让浏览器缓存 CSS 4 小时；给 CSS 和英文字典加上内容指纹，更新后客户立即拿到新样式
+const stamp = (html, name) => html.replace(`"/${name}"`, `"/${name}?v=${crypto.createHash('md5').update(fs.readFileSync(path.join(__dirname, 'public', name))).digest('hex').slice(0, 8)}"`);
 const page = (name) => {
-  const html = fs.readFileSync(path.join(__dirname, 'public', name), 'utf8').replace('/style.css', `/style.css?v=${cssVersion}`);
+  const html = ['style.css', 'gallery-en.js'].reduce(stamp, fs.readFileSync(path.join(__dirname, 'public', name), 'utf8'));
   return (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(html);
 };
 app.get('/', (req, res) => res.redirect('/admin'));
@@ -403,12 +410,48 @@ app.post('/api/admin/galleries', requireAdmin, async (req, res) => {
   const { title, subtitle = '', event_date = '', password = '', select_limit = 0, days = 90 } = req.body;
   if (!title) return res.status(400).json({ error: '请填写标题' });
   const id = crypto.randomBytes(6).toString('base64url');
-  q(`INSERT INTO galleries (id, title, subtitle, event_date, select_limit, expires_at) VALUES (?, ?, ?, ?, ?, datetime('now', ?))`)
-    .run(id, title, subtitle, event_date, Number(select_limit) || 0, validDays(days) ? `+${Number(days)} days` : null);
+  const lang = DESIGN.lang.values.includes(req.body.lang) ? req.body.lang : brand.get().lang;
+  q(`INSERT INTO galleries (id, title, subtitle, event_date, select_limit, expires_at, lang) VALUES (?, ?, ?, ?, ?, datetime('now', ?), ?)`)
+    .run(id, title, subtitle, event_date, Number(select_limit) || 0, validDays(days) ? `+${Number(days)} days` : null, lang);
   if (password) await setPassword(id, password);
   q("INSERT INTO gallery_actors (gallery_id, role, name, token) VALUES (?, 'owner', '主客户', ?)").run(id, access.newToken());
   audit(req, id, 'gallery_create');
   res.json({ id });
+});
+
+// ---------- 品牌设置 ----------
+const adminBrand = (b) => ({ ...b, logo: b.logo ? '/brand/' + b.logo : '' });
+app.get('/api/admin/brand', requireAdmin, (req, res) => res.json(adminBrand(brand.get())));
+app.put('/api/admin/brand', requireAdmin, (req, res) => {
+  const { error, out } = branding.clean(req.body || {});
+  if (error) return res.status(400).json({ error });
+  res.json(adminBrand(brand.save(out)));
+});
+const logoUpload = multer({ dest: path.join(DATA_DIR, 'tmp'), limits: { fileSize: 10 * 1024 * 1024 } }).single('file');
+app.post('/api/admin/brand/logo', requireAdmin, (req, res) => logoUpload(req, res, async (e) => {
+  if (e || !req.file) return res.status(400).json({ error: e?.code === 'LIMIT_FILE_SIZE' ? 'Logo 不能超过 10 MB' : '没有文件' });
+  try { res.json(adminBrand(await brand.setLogo(req.file.path))); }
+  catch { res.status(400).json({ error: '读不懂这个图片，请用 PNG、JPG、WebP 或 SVG' }); }
+  finally { fs.rmSync(req.file.path, { force: true }); }
+}));
+app.delete('/api/admin/brand/logo', requireAdmin, (req, res) => res.json(adminBrand(brand.clearLogo())));
+app.get('/brand/:name', (req, res) => {
+  if (!brand.get().logo || req.params.name !== brand.get().logo) return res.sendStatus(404);
+  res.set('Cache-Control', 'public, max-age=31536000, immutable').sendFile(brand.file(req.params.name));
+});
+
+// ---------- 跨相册搜索照片：文件名、文件夹、客户备注 ----------
+app.get('/api/admin/search', requireAdmin, (req, res) => {
+  const words = String(req.query.q || '').trim().slice(0, 100).split(/\s+/).filter(Boolean).slice(0, 5);
+  if (words.join('').length < 2) return res.json({ list: [], more: false });
+  const like = words.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`);
+  const hay = "p.filename || ' ' || COALESCE(d.name, '') || ' ' || COALESCE(f.note, '') || ' ' || COALESCE(r.note, '')";
+  const list = q(`SELECT p.id, p.filename, p.set_name, p.gallery_id, g.title, g.event_date, d.name AS folder, COALESCE(NULLIF(f.note, ''), r.note, '') AS note, substr(p.stored, 1, 8) AS v
+    FROM photos p JOIN galleries g ON g.id = p.gallery_id AND g.deleted_at IS NULL
+    LEFT JOIN folders d ON d.id = p.folder_id LEFT JOIN favorites f ON f.photo_id = p.id LEFT JOIN revisions r ON r.photo_id = p.id
+    WHERE ${words.map(() => `(${hay}) LIKE ? ESCAPE '\\'`).join(' AND ')}
+    ORDER BY g.created_at DESC, p.filename LIMIT 61`).all(...like);
+  res.json({ list: list.slice(0, 60), more: list.length > 60 });
 });
 
 // ---------- 通知 ----------
@@ -669,7 +712,8 @@ app.post('/api/admin/galleries/:gid/photos/move', requireAdmin, loadGallery, (re
 
 app.patch('/api/admin/galleries/:gid', requireAdmin, loadGallery, (req, res) => {
   const flags = ['allow_view', 'allow_download_original', 'allow_download_retouched', 'allow_select', 'offer_retouch'];
-  const fields = ['title', 'subtitle', 'event_date', 'select_limit', 'cover_photo_id'];
+  const fields = ['title', 'subtitle', 'event_date', 'select_limit', 'cover_photo_id', 'welcome', 'story'];
+  for (const [f, max] of [['welcome', 500], ['story', 5000]]) if (f in req.body && (typeof req.body[f] !== 'string' || req.body[f].length > max)) return res.status(400).json({ error: `${f === 'welcome' ? '欢迎文字' : '拍摄故事'}最多 ${max} 字` });
   if ('submitted_at' in req.body && !req.body.submitted_at) unlockSelection(req);
   const before = {}, after = {};
   for (const f of [...fields, ...flags]) {
@@ -869,8 +913,8 @@ const suggestionsOf = (gid, actorId = null) => q(`SELECT s.photo_id, s.note, a.n
 // 给客户页面的资料：只列出需要的栏位，内部编号和密码都不外传
 function publicGallery(req, g) {
   const out = {};
-  for (const f of ['title', 'subtitle', 'event_date', 'select_limit', 'submitted_at', 'offer_retouch', 'revision_submitted_at', 'expires_at', 'delivered_at', 'selection_locked_at', 'change_requested_at', ...Object.keys(DESIGN)]) out[f] = g[f];
-  return { ...out, role: req.actor.role, actor_name: req.actor.name, has_password: !!g.password_hash,
+  for (const f of ['title', 'subtitle', 'event_date', 'select_limit', 'submitted_at', 'offer_retouch', 'revision_submitted_at', 'expires_at', 'delivered_at', 'selection_locked_at', 'change_requested_at', 'welcome', 'story', ...Object.keys(DESIGN)]) out[f] = g[f];
+  return { ...out, look: brand.look(g), brand: brand.view(g), role: req.actor.role, actor_name: req.actor.name, has_password: !!g.password_hash,
     can: { select: !!g.offer_retouch && (!!g.allow_select || isAdmin(req)), original: canDownload(req, g, 'original'), retouched: canDownload(req, g, 'retouched') } };
 }
 
@@ -892,7 +936,7 @@ app.get('/api/g/:gid', loadClient, (req, res) => {
   const g = req.gallery;
   const first = q('SELECT id FROM photos WHERE gallery_id = ? ORDER BY id LIMIT 1').get(g.id);
   const cover_id = g.cover_photo_id || first?.id || null;
-  if (!hasAccess(req, g)) return res.status(403).json({ error: 'password', gallery: { title: g.title, event_date: g.event_date, cover_id, cover_focus: g.cover_focus } });
+  if (!hasAccess(req, g)) return res.status(403).json({ error: 'password', gallery: { title: g.title, event_date: g.event_date, cover_id, cover_focus: g.cover_focus, lang: g.lang, look: brand.look(g), brand: brand.view(g) } });
   // 隐藏文件夹里的照片客户看不到
   const folders = foldersOf(g.id).filter((f) => !f.hidden).map(({ id, name }) => ({ id, name }));
   const photos = sortPhotos(q(`
@@ -1156,6 +1200,7 @@ app.get('/i/:gid/:pid/:size', loadClient, (req, res) => {
 // ---------- 打包下载 ----------
 // scope = retouched 精修成片 | original 原片 | favorites 客户选片 | all 全部 | folder:<id> 单个文件夹
 // ZIP 里固定分文件夹，精修和原片不会混在一起
+const say = (g, text) => (g.lang === 'en' && EN[text]) || text;
 function collectFiles(req, g, scope) {
   const admin = isAdmin(req);
   const folders = foldersOf(g.id).filter((f) => admin || !f.hidden);
@@ -1163,8 +1208,9 @@ function collectFiles(req, g, scope) {
   const photos = sortPhotos(q('SELECT * FROM photos WHERE gallery_id = ?').all(g.id)
     .filter((p) => !p.folder_id || folderName.has(p.folder_id))
     .filter((p) => (g.offer_retouch || p.set_name === 'original') && canDownload(req, g, p.set_name)), folders, g.sort_mode);
-  const retouched = photos.filter((p) => p.set_name === 'retouched').map((p) => [p, '01_精修成片/']);
-  const inFolder = (p) => [p, '02_调色原片/' + (p.folder_id ? folderName.get(p.folder_id) + '/' : '')];
+  const dirs = g.lang === 'en' ? ['01_Retouched/', '02_Originals/', '03_Selected/'] : ['01_精修成片/', '02_调色原片/', '03_客户选片/'];
+  const retouched = photos.filter((p) => p.set_name === 'retouched').map((p) => [p, dirs[0]]);
+  const inFolder = (p) => [p, dirs[1] + (p.folder_id ? folderName.get(p.folder_id) + '/' : '')];
   const originals = photos.filter((p) => p.set_name === 'original');
   let label, list;
   if (scope === 'retouched') [label, list] = ['精修成片', retouched];
@@ -1172,7 +1218,7 @@ function collectFiles(req, g, scope) {
   else if (scope === 'all') [label, list] = ['精修成片 + 调色原片', [...retouched, ...originals.map(inFolder)]];
   else if (scope === 'favorites') {
     const fav = new Set(q('SELECT photo_id FROM favorites WHERE gallery_id = ?').all(g.id).map((f) => f.photo_id));
-    [label, list] = ['客户选片', originals.filter((p) => fav.has(p.id)).map((p) => [p, '03_客户选片/'])];
+    [label, list] = ['客户选片', originals.filter((p) => fav.has(p.id)).map((p) => [p, dirs[2]])];
   } else {
     const f = folders.find((x) => 'folder:' + x.id === scope);
     if (!f) return null;
@@ -1186,7 +1232,8 @@ function collectFiles(req, g, scope) {
     used.add(name.toLowerCase());
     return { id: p.id, stored: p.stored, src: fileFor(p, 'full'), name, size: p.size || 0 };
   });
-  return files.length ? { label, files } : null;
+  // label 给后台和统计看（中文）；zip 是客户拿到的文件名
+  return files.length ? { label, files, zip: scope.startsWith('folder:') ? label : say(g, label) } : null;
 }
 // 任务的进展记到统计里（摄影师自己的下载不计）
 function jobEvent(type) {
@@ -1236,10 +1283,10 @@ function loadJob(req, res, next) {
 app.get('/api/g/:gid/downloads/:job', loadClient, requireAccess, loadJob, (req, res) => res.json(jobs.view(req.job)));
 app.get('/api/g/:gid/downloads/:job/:part', loadClient, requireAccess, loadJob, (req, res) => {
   const j = req.job;
-  if (!['ready', 'done'].includes(j.status) || j.expires_at <= access.NOW()) return res.status(410).send('下载链接已过期，请回到相册重新下载');
+  if (!['ready', 'done'].includes(j.status) || j.expires_at <= access.NOW()) return res.status(410).send(say(req.gallery, '下载链接已过期，请回到相册重新下载'));
   // 打包之后关了下载、隐藏了文件夹或换了照片：旧的包不能再拿
   const c = collectFiles(req, req.gallery, j.scope);
-  if (!c || jobs.fingerprint(j.scope, c.files) !== j.fingerprint) return res.status(c ? 410 : 403).send(c ? '照片有更新，请回到相册重新下载' : '没有下载权限');
+  if (!c || jobs.fingerprint(j.scope, c.files) !== j.fingerprint) return res.status(c ? 410 : 403).send(say(req.gallery, c ? '照片有更新，请回到相册重新下载' : '没有下载权限'));
   jobs.send(req, res, j, Number(req.params.part), { count: j.actor_role === 'admin' || !isAdmin(req) });
 });
 
