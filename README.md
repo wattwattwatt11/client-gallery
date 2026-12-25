@@ -31,6 +31,7 @@ A self-hosted client gallery for photographers, built as a lightweight alternati
 - Visit statistics: daily visits and unique visitors, most-viewed photos, downloads, mobile vs desktop. Your own admin visits are excluded, and no IP addresses are stored.
 - **Access control**: per-gallery client and family links, expiry, instant revoke, hashed passwords with rate limiting, separate download switches for originals and retouched photos
 - **Download jobs**: server-side ZIPs with progress, resumable parts and accurate delivery stats
+- **Multiple photographers**: optional public sign-up with email confirmation, isolated accounts, storage limits, a landing page and an owner-only platform page. Sign-up is off by default.
 - **Notifications** (in-app and email) and an activity log per gallery
 
 ## Tech stack
@@ -70,6 +71,16 @@ PORT=3000
 | `SESSION_SECRET` | Cookie signing key. If unset, one is generated and stored in `DATA_DIR/secret`. |
 | `DOWNLOAD_PART_MB` | ZIP downloads are split into parts of this size, default `500` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional. Outgoing mail for notifications (port 465 = TLS, 587 = STARTTLS). Set recipients under **通知设置** in the admin. |
+| `SITE_URL` | Optional. Public address used in emails, e.g. `https://photos.example.com`. Otherwise it is taken from the address the owner uses when saving settings. |
+| `DISK_RESERVE_GB` | Uploads from other photographers stop when free disk space would fall below this, default `10` |
+
+### Opening sign-up to other photographers
+
+1. Configure SMTP (above) and restart.
+2. Sign in as the owner: leave the email empty and use `ADMIN_PASSWORD`.
+3. Under **Platform**, set a contact email and open sign-up. The landing page at `/` becomes public at the same time.
+
+The bundled terms and privacy pages are starting drafts in `lib/site.js`. Review them for your own situation and country before opening sign-up.
 
 All photos and the SQLite database are stored in `DATA_DIR`. **Back up that folder and you have backed up everything.**
 
