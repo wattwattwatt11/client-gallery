@@ -30,3 +30,45 @@ test('旧数据升级：原链接、原密码、下载设置继续有效；退�
     await s.stop();
   } finally { fs.rmSync(script, { force: true }); }
 });
+
+test('v2.0.0 升级到新版：待办、版本、快照补齐；退回 v2.0.0 再回来，资料都在，回收站不会重新公开', async (t) => {
+  const old = path.join(ROOT, `.v2-test-${process.pid}`); fs.mkdirSync(old);
+  try {
+    try { execFileSync('sh', ['-c', 'git archive v2.0.0 server.js lib public | tar x -C "$0"', old], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] }); if (!fs.existsSync(old + '/server.js')) throw 0; } catch { return t.skip('没有 v2.0.0 标签'); }
+    const script = path.join(old, 'server.js');
+    let s = await start({ script }); const dir = s.dir;
+    const mk = async () => { const { id } = (await s.admin.post('/api/admin/galleries', { title: 'Old' })).json; return { id, t: (await s.admin.get('/api/admin/galleries/' + id)).json.actors[0].token }; };
+    const a = await mk(), b = await mk();
+    const p1 = await addPhoto(s, a.id, 'DSC1.jpg'), p2 = await addPhoto(s, a.id, 'DSC2.jpg'), q1 = await addPhoto(s, b.id, 'X.jpg');
+    let c = s.client();
+    await c.put(`/api/g/${a.t}/favorites/${p1}`, { note: '旧备注' }); await c.post(`/api/g/${a.t}/submit`);
+    const r1 = await addPhoto(s, a.id, 'DSC1-Edit.jpg', 'retouched'), r2 = await addPhoto(s, a.id, 'DSC2-Edit.jpg', 'retouched');
+    await c.put(`/api/g/${a.t}/revisions/${r1}`, { note: '亮一点', again: true }); await c.put(`/api/g/${a.t}/revisions/${r2}`, { note: '暗一点', again: true });
+    await c.post(`/api/g/${a.t}/revisions/submit`); await addPhoto(s, a.id, 'DSC1-Edit.jpg', 'retouched');
+    await c.put(`/api/g/${b.t}/favorites/${q1}`, { note: '新的' }); await c.post(`/api/g/${b.t}/submit`);
+    await s.stop();
+
+    s = await start({ dir }); await s.stop(); s = await start({ dir }); // 迁移跑两次也一样
+    let list = (await s.admin.get('/api/admin/galleries')).json, A = list.find((g) => g.id === a.id), B = list.find((g) => g.id === b.id);
+    assert.deepEqual([A.selection_state, A.retouch_state, A.tweak_state, A.unread, A.unlinked], ['locked', 'delivered', 'working', 0, 0]);
+    assert.deepEqual(B.todos.map((x) => x.type), ['submit']);
+    let d = (await s.admin.get('/api/admin/galleries/' + a.id)).json;
+    assert.deepEqual(d.revisions.map((r) => r.status).sort(), ['open', 'updated']); assert.equal(d.rounds.length, 2);
+    await addPhoto(s, a.id, 'DSC2-Edit.jpg', 'retouched');
+    await s.client().post(`/api/g/${a.t}/revisions/${r1}/confirm`);
+    await s.admin.del('/api/admin/galleries/' + b.id);
+    await s.stop();
+
+    s = await start({ dir, script }); c = s.client();
+    assert.equal((await c.get('/api/g/' + b.t)).status, 410, '回收站里的相册在旧版也打不开');
+    d = (await c.get('/api/g/' + a.t)).json; assert.equal(d.favorites[0].note, '旧备注'); assert.equal(d.revisions.length, 2);
+    assert.equal((await c.get(`/i/${a.t}/${r2}/full`)).status, 200);
+    await addPhoto(s, a.id, 'DSC2-Edit.jpg', 'retouched'); await c.put(`/api/g/${a.t}/revisions/${r2}`, { note: '旧版期间提的', again: true });
+    await s.stop();
+
+    s = await start({ dir });
+    d = (await s.admin.get('/api/admin/galleries/' + a.id)).json;
+    assert.equal(d.photos.find((p) => p.id === r2).version, 3); assert.equal(d.revisions.find((r) => r.photo_id === r2).status, 'open'); assert.equal(d.revisions.find((r) => r.photo_id === r1).status, 'confirmed');
+    await s.stop();
+  } finally { fs.rmSync(old, { recursive: true, force: true }); }
+});

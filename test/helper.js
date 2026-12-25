@@ -30,10 +30,10 @@ async function start({ dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gal-')), scr
   return { dir, base, client, admin, log: () => log, stop: () => new Promise((r) => { p.once('exit', r); p.kill(); }) };
 }
 let n = 0;
-async function addPhoto(s, gid, name, set = 'original') {
+async function addPhoto(s, gid, name, set = 'original', query = '') {
   const jpg = await sharp({ create: { width: 90, height: 60, channels: 3, background: { r: (n++ * 40) % 255, g: 120, b: 90 } } }).jpeg().toBuffer();
   const fd = new FormData(); fd.append('file', new Blob([jpg]), name);
-  const r = await s.admin.call('POST', `/api/admin/galleries/${gid}/photos?set=${set}`, fd);
+  const r = await s.admin.call('POST', `/api/admin/galleries/${gid}/photos?set=${set}${query}`, fd);
   if (r.status !== 200) throw new Error('上传失败 ' + r.buf);
   return r.json.id;
 }
