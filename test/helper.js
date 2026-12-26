@@ -23,7 +23,7 @@ async function start({ dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gal-')), scr
       let json; try { json = JSON.parse(buf); } catch {}
       return { status: r.status, json, buf, headers: r.headers };
     };
-    return { get: (u, h) => call('GET', u, null, h), post: (u, b) => call('POST', u, b), put: (u, b) => call('PUT', u, b || {}), patch: (u, b) => call('PATCH', u, b), del: (u) => call('DELETE', u), call };
+    return { cookie: () => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; '), get: (u, h) => call('GET', u, null, h), post: (u, b) => call('POST', u, b), put: (u, b) => call('PUT', u, b || {}), patch: (u, b) => call('PATCH', u, b), del: (u) => call('DELETE', u), call };
   };
   const admin = client('9.9.9.9');
   await admin.post('/api/admin/login', { password: 'test-only' });

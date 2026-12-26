@@ -17,6 +17,7 @@ const branding = require('./lib/brand');
 const accounts = require('./lib/accounts');
 const EN = require('./public/gallery-en.js');
 const adminEn = require('./lib/admin-en.js');
+const video = require('./lib/video');
 
 // 读取同目录下的 .env（管理员密码等配置）
 try { process.loadEnvFile(path.join(__dirname, '.env')); } catch {}
@@ -230,6 +231,7 @@ versions.migrate(db);
 const firstWorkflow = workflow.migrate(db);
 branding.migrate(db);
 accounts.migrate(db);
+video.migrate(db);
 
 // 图片网址带上版本号：同名照片替换后浏览器会重新下载，不会显示旧图
 const ver = (p) => String(p.stored || '').slice(0, 8);
@@ -250,7 +252,12 @@ const flow = workflow.create({ q });
 const naturalSort = (a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true, sensitivity: 'base' });
 const galleryDir = (gid) => path.join(DATA_DIR, 'photos', gid);
 // p 可以是照片，也可以是某一个旧版本
-const fileFor = (p, size) => path.join(galleryDir(p.gallery_id), size, p.stored + (size === 'full' ? path.extname(p.filename).toLowerCase() : '.jpg'));
+const SIZE_EXT = { thumb: '.jpg', web: '.jpg', anim: '.webp', play: '.mp4' }; // anim 动图 | play 网页播放用的影片
+const SIZES = ['full', ...Object.keys(SIZE_EXT)];
+const fileFor = (p, size) => path.join(galleryDir(p.gallery_id), size, p.stored + (SIZE_EXT[size] || path.extname(p.filename).toLowerCase()));
+// 影片自成一组：不算原片，也不能选去精修
+const groupOf = (p) => (p.kind === 'video' ? 'video' : p.set_name);
+const isPhoto = (p) => p?.set_name === 'original' && p.kind === 'photo';
 const foldersOf = (gid) => q('SELECT id, name, sort, hidden FROM folders WHERE gallery_id = ? ORDER BY sort, id').all(gid);
 // 读不到拍摄时间的排在后面
 const byTaken = (a, b) => (!a.taken_at - !b.taken_at) || (a.taken_at || '').localeCompare(b.taken_at || '');
@@ -363,7 +370,7 @@ function requireOwner(req, res, next) {
 }
 // 每一组照片能不能下载：亲友链接一律不能
 const canDownload = (req, g, set) => isAdmin(req) ||
-  (req.actor.role === 'owner' && !!(set === 'retouched' ? g.allow_download_retouched : g.allow_download_original));
+  (req.actor.role === 'owner' && !!{ retouched: g.allow_download_retouched, original: g.allow_download_original, video: g.allow_download_video }[set]);
 
 // 操作记录
 const deviceOf = (req) => (/Mobi|Android|iPhone|iPad|iPod/i.test(req.get('user-agent') || '') ? 'mobile' : 'desktop');
@@ -402,7 +409,8 @@ require('./lib/account-routes')({ app, q, people, notices, limits, requireAdmin,
 app.get('/api/admin/galleries', requireAdmin, (req, res) => {
   const rows = q(`
     SELECT g.*,
-      (SELECT COUNT(*) FROM photos p WHERE p.gallery_id = g.id AND p.set_name = 'original') AS original_count,
+      (SELECT COUNT(*) FROM photos p WHERE p.gallery_id = g.id AND p.set_name = 'original' AND p.kind <> 'video') AS original_count,
+      (SELECT COUNT(*) FROM photos p WHERE p.gallery_id = g.id AND p.kind = 'video') AS video_count,
       (SELECT COUNT(*) FROM photos p WHERE p.gallery_id = g.id AND p.set_name = 'retouched') AS retouched_count,
       COALESCE(g.cover_photo_id, (SELECT id FROM photos p WHERE p.gallery_id = g.id ORDER BY id LIMIT 1)) AS cover_id
     FROM galleries g WHERE g.account_id = ? ORDER BY g.created_at DESC, g.rowid DESC`).all(req.account.id);
@@ -473,7 +481,7 @@ app.get('/api/admin/search', requireAdmin, (req, res) => {
   if (words.join('').length < 2) return res.json({ list: [], more: false });
   const like = words.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`);
   const hay = "p.filename || ' ' || COALESCE(d.name, '') || ' ' || COALESCE(f.note, '') || ' ' || COALESCE(r.note, '')";
-  const list = q(`SELECT p.id, p.filename, p.set_name, p.gallery_id, g.title, g.event_date, d.name AS folder, COALESCE(NULLIF(f.note, ''), r.note, '') AS note, substr(p.stored, 1, 8) AS v
+  const list = q(`SELECT p.id, p.filename, CASE p.kind WHEN 'video' THEN 'video' ELSE p.set_name END AS set_name, p.gallery_id, g.title, g.event_date, d.name AS folder, COALESCE(NULLIF(f.note, ''), r.note, '') AS note, substr(p.stored, 1, 8) AS v
     FROM photos p JOIN galleries g ON g.id = p.gallery_id AND g.deleted_at IS NULL
     LEFT JOIN folders d ON d.id = p.folder_id LEFT JOIN favorites f ON f.photo_id = p.id LEFT JOIN revisions r ON r.photo_id = p.id
     WHERE g.account_id = ? AND ${words.map(() => `(${hay}) LIKE ? ESCAPE '\\'`).join(' AND ')}
@@ -552,13 +560,13 @@ app.post('/api/admin/actors/:aid/:op', requireAdmin, (req, res) => {
 
 app.get('/api/admin/galleries/:gid', requireAdmin, loadGallery, (req, res) => {
   const folders = foldersOf(req.gallery.id);
-  const photos = sortPhotos(q('SELECT id, set_name, filename, width, height, size, folder_id, taken_at, sort_pos, stored, version, source_photo_id, source_state FROM photos WHERE gallery_id = ?').all(req.gallery.id), folders, req.gallery.sort_mode)
-    .map(({ stored, ...p }) => ({ ...p, v: ver({ stored }) }));
+  const photos = sortPhotos(q('SELECT id, set_name, filename, width, height, size, folder_id, taken_at, sort_pos, stored, version, source_photo_id, source_state, kind, duration FROM photos WHERE gallery_id = ?').all(req.gallery.id), folders, req.gallery.sort_mode)
+    .map(({ stored, ...p }) => ({ ...p, set_name: groupOf(p), v: ver({ stored }) }));
   const favorites = q('SELECT photo_id, note, created_at FROM favorites WHERE gallery_id = ?').all(req.gallery.id);
   const actors = q('SELECT id, role, name, token FROM gallery_actors WHERE gallery_id = ? AND revoked_at IS NULL ORDER BY role DESC, id').all(req.gallery.id);
   const suggestions = suggestionsOf(req.gallery.id);
   const revisions = q('SELECT photo_id, note, created_at, done_at, status, version, resolved_version FROM revisions WHERE gallery_id = ?').all(req.gallery.id);
-  res.json({ gallery: { ...adminGallery(req.gallery), ...flow.summary(req.gallery) }, photos, favorites, folders, revisions, actors, suggestions,
+  res.json({ gallery: { ...adminGallery(req.gallery), ...flow.summary(req.gallery) }, photos, videos: videos.list(req.gallery.id), favorites, folders, revisions, actors, suggestions,
     messages: flow.messages(req.gallery.id, localTime), rounds: flow.rounds(req.gallery.id) });
 });
 
@@ -736,13 +744,13 @@ app.post('/api/admin/galleries/:gid/photos/move', requireAdmin, loadGallery, (re
     return res.status(400).json({ error: '文件夹不存在' });
   }
   const ids = Array.isArray(req.body.photo_ids) ? req.body.photo_ids : [];
-  const move = q("UPDATE photos SET folder_id = ? WHERE id = ? AND gallery_id = ? AND set_name = 'original'");
+  const move = q("UPDATE photos SET folder_id = ? WHERE id = ? AND gallery_id = ? AND set_name = 'original' AND kind <> 'video'");
   for (const id of ids) move.run(fid, id, req.gallery.id);
   res.json({ ok: true, moved: ids.length });
 });
 
 app.patch('/api/admin/galleries/:gid', requireAdmin, loadGallery, (req, res) => {
-  const flags = ['allow_view', 'allow_download_original', 'allow_download_retouched', 'allow_select', 'offer_retouch'];
+  const flags = ['allow_view', 'allow_download_original', 'allow_download_retouched', 'allow_download_video', 'allow_select', 'offer_retouch'];
   const fields = ['title', 'subtitle', 'event_date', 'select_limit', 'cover_photo_id', 'welcome', 'story'];
   for (const [f, max] of [['welcome', 500], ['story', 5000]]) if (f in req.body && (typeof req.body[f] !== 'string' || req.body[f].length > max)) return res.status(400).json({ error: `${f === 'welcome' ? '欢迎文字' : '拍摄故事'}最多 ${max} 字` });
   if ('submitted_at' in req.body && !req.body.submitted_at) unlockSelection(req);
@@ -824,7 +832,7 @@ const checkSpace = (req, res, next) => {
   if (error) return res.status(413).set('Connection', 'close').json({ error });
   next();
 };
-const IMAGES = ['jpeg', 'png', 'tiff', 'webp', 'heif'];
+const IMAGES = ['jpeg', 'png', 'tiff', 'webp', 'heif', 'gif'];
 const upload = multer({ dest: path.join(DATA_DIR, 'tmp'), limits: { fileSize: 200 * 1024 * 1024 } });
 // ?replace=<照片编号> 当作这张的新版本（文件名可以不同）；?source=<原片编号> 指定这张精修对应哪张原片
 app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, checkSpace, upload.single('file'), async (req, res) => {
@@ -838,12 +846,12 @@ app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, checkSpa
       ? q('SELECT id FROM folders WHERE id = ? AND gallery_id = ?').get(req.query.folder, gid)?.id ?? null
       : null;
     const source = set === 'retouched' && req.query.source ? photoIn(gid, req.query.source) : null;
-    if (req.query.source && source?.set_name !== 'original') return bad(400, '找不到对应的原片');
+    if (req.query.source && !isPhoto(source)) return bad(400, '找不到对应的原片');
     const byName = () => q('SELECT * FROM photos WHERE gallery_id = ? AND set_name = ? AND filename = ?').get(gid, set, filename);
     const target = () => (req.query.replace ? photoIn(gid, req.query.replace) : byName());
     const before = target();
     if (req.query.replace) {
-      if (before?.set_name !== set) return bad(404, '找不到要更新的照片');
+      if (before?.set_name !== set || before.kind === 'video') return bad(404, '找不到要更新的照片');
       if (byName() && byName().id !== before.id) return bad(409, `已经有另一张照片叫 ${filename}`);
     }
     // 和现在用的文件一模一样：不算新版本，也不会误标成「已更新」
@@ -860,7 +868,19 @@ app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, checkSpa
     // 预览图转换为 sRGB 以保证网页上颜色准确；原图原封不动保留供下载
     const img = sharp(tmp, { failOn: 'none' }).rotate();
     const meta = await img.metadata();
-    if (!IMAGES.includes(meta.format)) return bad(400, '只能上传 JPG、PNG、TIFF 或 WebP 照片');
+    if (!IMAGES.includes(meta.format)) return bad(400, '只能上传 JPG、PNG、TIFF、WebP 照片或 GIF 动图');
+    const kind = meta.pages > 1 && ['gif', 'webp'].includes(meta.format) ? 'gif' : 'photo';
+    if (before && before.kind !== kind) return bad(400, '动图和照片不能互相替换，请另外上传');
+    if (kind === 'gif') {
+      // 会动的版本另外存一份小的，相册才不会卡；封面和选图用第一格。太大的动图就直接用原档
+      const f = fileFor({ gallery_id: gid, stored, filename }, 'anim');
+      fs.mkdirSync(path.dirname(f), { recursive: true }); made.push(f);
+      if (meta.width * (meta.pageHeight || meta.height) * meta.pages > 200e6) fs.copyFileSync(tmp, f);
+      else {
+        await sharp(tmp, { animated: true, failOn: 'none' }).resize(1000, 1000, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 78, effort: 3 }).toFile(f);
+        if (fs.statSync(f).size > req.file.size) fs.copyFileSync(tmp, f);
+      }
+    }
     const takenAt = exifTakenAt(meta.exif);
     const web = await img.clone().resize(2400, 2400, { fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 86, mozjpeg: true }).toFile(path.join(dir, 'web', stored + '.jpg'));
@@ -876,8 +896,8 @@ app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, checkSpa
     const { id, version } = tx(() => {
       let p = existing;
       if (!p) {
-        const { lastInsertRowid } = q('INSERT INTO photos (gallery_id, set_name, filename, stored, width, height, size, folder_id, taken_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .run(gid, set, filename, stored, f.width, f.height, f.bytes, folderId, takenAt);
+        const { lastInsertRowid } = q('INSERT INTO photos (gallery_id, set_name, filename, stored, width, height, size, folder_id, taken_at, kind, source_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .run(gid, set, filename, stored, f.width, f.height, f.bytes, folderId, takenAt, kind, kind === 'gif' ? 'none' : null); // 动图没有对应的原片
         p = { id: Number(lastInsertRowid), gallery_id: gid, set_name: set };
       } else if (!req.query.replace) q('UPDATE photos SET folder_id = ?, taken_at = ? WHERE id = ?').run(folderId, takenAt, p.id);
       const v = vers.add(p, f);
@@ -894,6 +914,50 @@ app.post('/api/admin/galleries/:gid/photos', requireAdmin, loadGallery, checkSpa
     bad(400, '无法处理该图片：' + e.message);
   }
 });
+
+// ---------- 影片 ----------
+const videos = video.create({ q, galleryDir, onReady(j, f) {
+  const gid = j.gallery_id, sys = { get: () => '' };
+  const old = (j.replace_id && photoIn(gid, j.replace_id)) || q("SELECT * FROM photos WHERE gallery_id = ? AND kind = 'video' AND filename = ?").get(gid, f.filename);
+  tx(() => {
+    const id = old?.id ?? Number(q("INSERT INTO photos (gallery_id, set_name, kind, filename, stored, taken_at) VALUES (?, 'original', 'video', ?, ?, ?)").run(gid, f.filename, f.stored, f.taken_at).lastInsertRowid);
+    const v = vers.add({ id, gallery_id: gid, set_name: 'original' }, f);
+    audit(sys, gid, old ? 'photo_replace' : 'photo_upload', { photo: id, before: old ? { filename: old.filename, version: old.version } : null, after: old ? { filename: f.filename, version: v } : 'video' });
+  });
+} });
+app.get('/api/admin/galleries/:gid/videos', requireAdmin, loadGallery, (req, res) => res.json(videos.list(req.gallery.id)));
+app.post('/api/admin/galleries/:gid/videos', requireAdmin, loadGallery, (req, res) => {
+  const gid = req.gallery.id, bytes = Number(req.body.bytes), filename = path.basename(String(req.body.filename || '')).slice(-200);
+  if (!videos.ready) return res.status(503).json({ error: '服务器还没有安装影片处理工具（ffmpeg），暂时不能上传影片' });
+  if (!video.EXT.includes(path.extname(filename).toLowerCase())) return res.status(400).json({ error: '影片只能上传 MP4 或 MOV' });
+  if (!Number.isSafeInteger(bytes) || bytes < 1) return res.status(400).json({ error: '这个文件是空的' });
+  if (bytes > video.MAX_BYTES) return res.status(413).json({ error: `影片太大了，最多 ${Math.round(video.MAX_BYTES / accounts.GB)} GB` });
+  const target = req.body.replace ? photoIn(gid, req.body.replace) : null;
+  if (req.body.replace && target?.kind !== 'video') return res.status(404).json({ error: '找不到要更新的影片' });
+  if (target && q("SELECT 1 FROM photos WHERE gallery_id = ? AND kind = 'video' AND filename = ? AND id <> ?").get(gid, filename, target.id)) return res.status(409).json({ error: `已经有另一部影片叫 ${filename}` });
+  const resumed = videos.list(gid).some((j) => j.status === 'uploading' && j.filename === filename && j.bytes === bytes);
+  // 原档之外还要放一份播放用的，整台服务器也要留空间
+  const disk = fs.statfsSync(DATA_DIR);
+  const full = resumed ? null : spaceProblem(req.account, bytes) || (disk.bavail * disk.bsize < bytes * 2 + 2e9 ? '服务器空间暂时不足，请稍后再试' : null);
+  if (full) return res.status(413).json({ error: full });
+  res.json({ ...videos.view(videos.begin(gid, { filename, bytes, replace_id: target?.id ?? null })), chunk: video.CHUNK });
+});
+function loadVideoJob(req, res, next) {
+  req.job = videos.get(req.params.vid);
+  if (!req.job || !myGallery(req, req.job.gallery_id)) return res.status(404).json({ error: '找不到这个上传，请重新选择影片' });
+  next();
+}
+app.put('/api/admin/videos/:vid', requireAdmin, loadVideoJob, async (req, res) => {
+  try { res.json(videos.view(await videos.write(req.job, Number(req.query.at), req))); }
+  catch (e) {
+    if (res.headersSent || res.destroyed) return;
+    if (!e.known) console.error('影片上传中断', e.message);
+    const now = videos.get(req.job.id);
+    res.status(e.status || 400).set('Connection', 'close').json({ error: e.known ? e.message : '上传中断，请再试一次', received: now?.received ?? 0, status: now?.status });
+  }
+});
+app.delete('/api/admin/videos/:vid', requireAdmin, loadVideoJob, (req, res) => { videos.remove(req.job); res.json({ ok: true }); });
+
 // 上传了新版本：待处理的微调自动变成「已更新，待客户确认」
 function tweakUpdated(p, v) {
   if (!q("UPDATE revisions SET status = 'updated', done_at = datetime('now'), resolved_version = ? WHERE photo_id = ? AND done_at IS NULL").run(v, p.id).changes) return;
@@ -912,7 +976,7 @@ function loadPhoto(req, res, next) {
 }
 app.put('/api/admin/photos/:pid/source', requireAdmin, loadPhoto, (req, res) => {
   const p = req.photo, src = req.body.source_id ? photoIn(p.gallery_id, req.body.source_id) : null;
-  if (p.set_name !== 'retouched' || (req.body.source_id && src?.set_name !== 'original')) return res.status(400).json({ error: '找不到对应的原片' });
+  if (p.set_name !== 'retouched' || (req.body.source_id && !isPhoto(src))) return res.status(400).json({ error: '找不到对应的原片' });
   linkSource(req, p, src?.id ?? null);
   checkDelivered(p.gallery_id);
   res.json({ ok: true });
@@ -935,7 +999,7 @@ app.post('/api/admin/photos/:pid/versions/:vid/use', requireAdmin, loadPhoto, (r
 // 换了文件名重新导出的成片，会变成另一张；合并后成为目标照片的新版本
 app.post('/api/admin/photos/:pid/merge', requireAdmin, loadPhoto, (req, res) => {
   const p = req.photo, t = photoIn(p.gallery_id, req.body.into);
-  if (!t || t.id === p.id || t.set_name !== 'retouched' || p.set_name !== 'retouched') return res.status(400).json({ error: '找不到要合并的成片' });
+  if (!t || t.id === p.id || t.set_name !== 'retouched' || p.set_name !== 'retouched' || t.kind !== p.kind) return res.status(400).json({ error: '找不到要合并的成片' });
   if (q('SELECT 1 FROM revisions WHERE photo_id = ?').get(p.id) || q('SELECT 1 FROM messages WHERE photo_id = ?').get(p.id)) return res.status(409).json({ error: '这张已经有客户的微调记录，不能合并' });
   const d = vers.of(p.id);
   tx(() => {
@@ -954,7 +1018,7 @@ app.delete('/api/admin/photos/:pid', requireAdmin, loadPhoto, (req, res) => {
   audit(req, p.gallery_id, 'photo_delete', { before: p.filename });
   q('DELETE FROM photos WHERE id = ?').run(p.id);
   q('UPDATE galleries SET cover_photo_id = NULL WHERE cover_photo_id = ?').run(p.id);
-  for (const d of [p, ...files.map((x) => ({ ...x, filename: x.original_filename }))]) for (const s of ['full', 'web', 'thumb']) fs.rmSync(fileFor(d, s), { force: true });
+  for (const d of [p, ...files.map((x) => ({ ...x, filename: x.original_filename }))]) for (const s of SIZES) fs.rmSync(fileFor(d, s), { force: true });
   res.json({ ok: true });
 });
 
@@ -967,7 +1031,7 @@ function publicGallery(req, g) {
   const out = {};
   for (const f of ['title', 'subtitle', 'event_date', 'select_limit', 'submitted_at', 'offer_retouch', 'revision_submitted_at', 'expires_at', 'delivered_at', 'selection_locked_at', 'change_requested_at', 'welcome', 'story', ...Object.keys(DESIGN)]) out[f] = g[f];
   return { ...out, look: brandOf(g.account_id).look(g), brand: brandOf(g.account_id).view(g), role: req.actor.role, actor_name: req.actor.name, has_password: !!g.password_hash,
-    can: { select: !!g.offer_retouch && (!!g.allow_select || isAdmin(req)), original: canDownload(req, g, 'original'), retouched: canDownload(req, g, 'retouched') } };
+    can: { select: !!g.offer_retouch && (!!g.allow_select || isAdmin(req)), original: canDownload(req, g, 'original'), retouched: canDownload(req, g, 'retouched'), video: canDownload(req, g, 'video') } };
 }
 
 app.post('/api/g/:gid/auth', loadClient, async (req, res) => {
@@ -992,11 +1056,11 @@ app.get('/api/g/:gid', loadClient, (req, res) => {
   // 隐藏文件夹里的照片客户看不到
   const folders = foldersOf(g.id).filter((f) => !f.hidden).map(({ id, name }) => ({ id, name }));
   const photos = sortPhotos(q(`
-    SELECT p.id, p.set_name, p.filename, p.width, p.height, p.folder_id, p.taken_at, p.sort_pos, p.stored, p.version FROM photos p
+    SELECT p.id, p.set_name, p.filename, p.width, p.height, p.folder_id, p.taken_at, p.sort_pos, p.stored, p.version, p.kind, p.duration, p.size FROM photos p
     LEFT JOIN folders f ON f.id = p.folder_id
     WHERE p.gallery_id = ? AND COALESCE(f.hidden, 0) = 0
       AND (p.set_name = 'original' OR ? = 1)`).all(g.id, g.offer_retouch ? 1 : 0), folders, g.sort_mode)
-    .map(({ taken_at, sort_pos, stored, ...p }) => ({ ...p, v: ver({ stored }) }));
+    .map(({ taken_at, sort_pos, stored, duration, size, ...p }) => ({ ...p, set_name: groupOf(p), v: ver({ stored }), ...(p.kind === 'video' ? { duration, size } : {}) }));
   const favorites = req.actor.role === 'guest' ? [] : q('SELECT photo_id, note FROM favorites WHERE gallery_id = ?').all(g.id);
   const guest = req.actor.role === 'guest';
   // 亲友只看到自己推荐的；主客户看到所有亲友的推荐
@@ -1025,7 +1089,7 @@ app.put('/api/g/:gid/marks/:pid', loadClient, requireAccess, requireOwner, (req,
   if (!g.offer_retouch || (!g.allow_select && !isAdmin(req))) return res.status(403).json({ error: '这个相册目前不开放选片' });
   if (g.submitted_at && !isAdmin(req)) return res.status(409).json({ error: '选片已提交，如需修改请申请修改' });
   const p = photoIn(g.id, req.params.pid);
-  if (p?.set_name !== 'original' || (isHiddenPhoto(p) && !isAdmin(req))) return res.status(404).json({ error: '照片不存在' });
+  if (!isPhoto(p) || (isHiddenPhoto(p) && !isAdmin(req))) return res.status(404).json({ error: '照片不存在' });
   if (![null, 'yes', 'maybe', 'no'].includes(mark)) return res.status(400).json({ error: '无效的标记' });
   const fav = q('SELECT note FROM favorites WHERE photo_id = ? AND gallery_id = ?').get(p.id, g.id), old = q('SELECT mark, note FROM marks WHERE photo_id = ?').get(p.id);
   const was = fav ? 'yes' : old?.mark ?? null, note = fav?.note ?? old?.note ?? '';
@@ -1043,7 +1107,7 @@ app.put('/api/g/:gid/favorites/:pid', loadClient, requireAccess, (req, res) => {
   const g = req.gallery, guest = req.actor.role === 'guest';
   if (!g.offer_retouch || (!g.allow_select && !isAdmin(req))) return res.status(403).json({ error: '这个相册目前不开放选片' });
   if (g.submitted_at && !isAdmin(req)) return res.status(409).json({ error: '选片已提交，如需修改请联系摄影师' });
-  const p = q("SELECT id, folder_id FROM photos WHERE id = ? AND gallery_id = ? AND set_name = 'original'").get(req.params.pid, g.id);
+  const p = q("SELECT id, folder_id FROM photos WHERE id = ? AND gallery_id = ? AND set_name = 'original' AND kind = 'photo'").get(req.params.pid, g.id);
   if (!p || (isHiddenPhoto(p) && !isAdmin(req))) return res.status(404).json({ error: '照片不存在' });
   const note = String(req.body.note || '').slice(0, 1000);
   if (guest) {
@@ -1212,14 +1276,14 @@ app.post('/api/g/:gid/change-request', loadClient, requireAccess, requireOwner, 
 // 后台看图
 app.get('/img/:pid/:size', requireAdmin, (req, res) => {
   const p = q('SELECT * FROM photos WHERE id = ?').get(req.params.pid);
-  if (!p || !myGallery(req, p.gallery_id) || !['thumb', 'web', 'full'].includes(req.params.size)) return res.sendStatus(404);
+  if (!p || !myGallery(req, p.gallery_id) || !SIZES.includes(req.params.size)) return res.sendStatus(404);
   if (req.params.size === 'full') return res.download(fileFor(p, 'full'), p.filename);
-  res.set('Cache-Control', 'private, max-age=31536000, immutable').sendFile(fileFor(p, req.params.size));
+  res.set('Cache-Control', 'private, max-age=31536000, immutable').sendFile(fileFor(p, req.params.size), (e) => { if (e && !res.headersSent) res.sendStatus(404); });
 });
 // 后台看某个旧版本
 app.get('/img/v/:vid/:size', requireAdmin, (req, res) => {
   const d = q('SELECT gallery_id, stored, original_filename AS filename FROM deliverables WHERE id = ?').get(req.params.vid);
-  if (!d || !myGallery(req, d.gallery_id) || !['thumb', 'web', 'full'].includes(req.params.size)) return res.sendStatus(404);
+  if (!d || !myGallery(req, d.gallery_id) || !SIZES.includes(req.params.size)) return res.sendStatus(404);
   const gone = (e) => { if (e && !res.headersSent) res.sendStatus(404); };
   if (req.params.size === 'full') return res.download(fileFor(d, 'full'), d.filename, gone);
   res.set('Cache-Control', 'private, max-age=31536000, immutable').sendFile(fileFor(d, req.params.size), gone);
@@ -1227,16 +1291,16 @@ app.get('/img/v/:vid/:size', requireAdmin, (req, res) => {
 // 客户看图：网址必须带有效的链接 token，不能靠猜照片编号访问
 app.get('/i/:gid/:pid/:size', loadClient, (req, res) => {
   const { size } = req.params, g = req.gallery;
-  if (!['thumb', 'web', 'full'].includes(size)) return res.sendStatus(404);
+  if (!SIZES.includes(size)) return res.sendStatus(404);
   const p = q('SELECT * FROM photos WHERE id = ? AND gallery_id = ?').get(req.params.pid, g.id);
   if (!p) return res.sendStatus(404);
   // 封面图允许在密码页显示
-  const isCover = size !== 'full' && (g.cover_photo_id === p.id ||
+  const isCover = ['thumb', 'web'].includes(size) && (g.cover_photo_id === p.id ||
     (!g.cover_photo_id && q('SELECT id FROM photos WHERE gallery_id = ? ORDER BY id LIMIT 1').get(g.id)?.id === p.id));
   if (!isCover && !hasAccess(req, g)) return res.sendStatus(403);
   if (!isCover && !isAdmin(req) && (isHiddenPhoto(p) || (p.set_name === 'retouched' && !g.offer_retouch))) return res.sendStatus(404);
   if (size === 'full') {
-    if (!canDownload(req, g, p.set_name)) return res.sendStatus(403);
+    if (!canDownload(req, g, groupOf(p))) return res.sendStatus(403);
     res.set('Cache-Control', 'private, no-store');
     visitorOf(req, res); // cookie 要在发文件之前设好
     // 完整发出才算一次下载；同一个人一分钟内重复下载同一张只算一次
@@ -1246,7 +1310,7 @@ app.get('/i/:gid/:pid/:size', loadClient, (req, res) => {
     });
   }
   res.set('Cache-Control', 'private, max-age=31536000, immutable');
-  res.sendFile(fileFor(p, size));
+  res.sendFile(fileFor(p, size), (e) => { if (e && !res.headersSent) res.sendStatus(404); });
 });
 
 // ---------- 打包下载 ----------
@@ -1258,7 +1322,7 @@ function collectFiles(req, g, scope) {
   const folders = foldersOf(g.id).filter((f) => admin || !f.hidden);
   const folderName = new Map(folders.map((f) => [f.id, safeName(f.name)]));
   const photos = sortPhotos(q('SELECT * FROM photos WHERE gallery_id = ?').all(g.id)
-    .filter((p) => !p.folder_id || folderName.has(p.folder_id))
+    .filter((p) => p.kind !== 'video' && (!p.folder_id || folderName.has(p.folder_id))) // 影片太大，不打包，另外逐个下载
     .filter((p) => (g.offer_retouch || p.set_name === 'original') && canDownload(req, g, p.set_name)), folders, g.sort_mode);
   const dirs = g.lang === 'en' ? ['01_Retouched/', '02_Originals/', '03_Selected/'] : ['01_精修成片/', '02_调色原片/', '03_客户选片/'];
   const retouched = photos.filter((p) => p.set_name === 'retouched').map((p) => [p, dirs[0]]);

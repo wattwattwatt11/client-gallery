@@ -213,6 +213,7 @@ const EN = {
   '下载链接已过期，请回到相册重新下载': 'This download link has expired. Please go back to the gallery and download again',
   '照片有更新，请回到相册重新下载': 'The photos have been updated. Please go back to the gallery and download again',
   '这是示范相册，改动不会保存': 'This is a sample gallery, so changes aren’t saved',
+  '影片': 'Videos', '下载影片': 'Download video', '下载的是原档。建议连接 Wi-Fi。': 'You’ll get the original file. Wi-Fi is recommended.', '影片不在 ZIP 里，请逐个下载：': 'Videos aren’t included in the ZIP. Download them one by one:',
   '没有下载权限': 'You don’t have permission to download',
 };
 if (typeof module !== 'undefined') module.exports = EN;

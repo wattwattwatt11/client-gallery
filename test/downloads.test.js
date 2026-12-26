@@ -25,7 +25,7 @@ test('全部下载时精修、原片、文件夹分开放', async () => {
   const f = (await s.admin.post(`/api/admin/galleries/${g.id}/folders`, { name: '敬茶' })).json.id;
   await s.admin.post(`/api/admin/galleries/${g.id}/photos/move`, { folder_id: f, photo_ids: [o] });
   const j = await wait(c, t, (await c.post(`/api/g/${t}/downloads`, { scope: 'all' })).json.id);
-  assert.deepEqual(names((await c.get(`/api/g/${t}/downloads/${j.id}/0`)).buf), ['01_精修成片/a.jpg', '02_调色原片/敬茶/a.jpg']);
+  assert.deepEqual(names((await c.get(`/api/g/${t}/downloads/${j.id}/0`)).buf).sort(), ['01_精修成片/a.jpg', '02_调色原片/敬茶/a.jpg']); // 打包时先后不固定，只看有哪些
 });
 test('断点续传：只拿开头不算完成，拿到结尾才算', async () => {
   const g = await gallery(s), t = await g.token(), c = s.client(); await addPhoto(s, g.id, 'a.jpg');

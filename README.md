@@ -23,6 +23,8 @@ A self-hosted client gallery for photographers, built as a lightweight alternati
 
 **For you (`/admin`)**
 - Drag-and-drop upload. A file with the same name replaces the old one. Thumbnails and web-size copies are generated automatically.
+- Videos (MP4 / MOV, such as a wedding SDE) get their own tab. Uploads are chunked and resume after a dropped connection. A 1080p web version is made for playback, and clients download the original.
+- Animated GIFs play inside the gallery and are left out of proofing.
 - See which photos the client picked, with their notes
 - Revision requests on retouched photos: see each note, copy the filenames for Lightroom, start a new round
 - Copy all picked filenames in one click, then paste them into Lightroom's Library Filter (Text → Filename → Contains) to select every pick at once
@@ -73,6 +75,11 @@ PORT=3000
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional. Outgoing mail for notifications (port 465 = TLS, 587 = STARTTLS). Set recipients under **通知设置** in the admin. |
 | `SITE_URL` | Optional. Public address used in emails, e.g. `https://photos.example.com`. Otherwise it is taken from the address the owner uses when saving settings. |
 | `DISK_RESERVE_GB` | Uploads from other photographers stop when free disk space would fall below this, default `10` |
+| `VIDEO_MAX_GB` | Largest single video, default `10` |
+
+Video uploads need `ffmpeg` on the server (`apt install ffmpeg` or `brew install ffmpeg`). Without it, everything else still works.
+
+Cloudflare’s terms restrict serving video through its CDN on non-Enterprise plans unless you use its paid services. If you host many videos, serve them from an unproxied hostname, or use Stream or R2.
 
 ### Opening sign-up to other photographers
 

@@ -1,7 +1,7 @@
 // 用 v1.0.0 的真实代码建立数据，再用新版本打开；最后退回 v1.0.0 确认不会变成公开
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 const { start, addPhoto, ROOT } = require('./helper');
 test('旧数据升级：原链接、原密码、下载设置继续有效；退回旧版也不会公开', async (t) => {
@@ -88,5 +88,23 @@ test('v4.1.0 升级到多账号：相册都归站长、品牌通知照旧；退�
     const id2 = (await s.admin.post('/api/admin/galleries', { title: 'New' })).json.id; await s.stop();
     s = await start({ dir, script }); assert.equal((await s.admin.get('/api/admin/galleries')).json.length, 2); await s.admin.post('/api/admin/galleries', { title: 'Made in old' }); await s.stop();
     s = await start({ dir }); assert.equal((await s.admin.get('/api/admin/galleries')).json.length, 3); assert.equal((await s.admin.get('/api/admin/galleries/' + id2)).status, 200); await s.stop();
+  } finally { fs.rmSync(old, { recursive: true, force: true }); }
+});
+
+test('v5.0.0 升级后加了影片和动图；退回 v5.0.0 仍打得开、下载得到，再回来也都在', async (t) => {
+  if (spawnSync('ffmpeg', ['-version']).status !== 0) return t.skip('没有安装 ffmpeg');
+  const old = path.join(ROOT, `.v5-test-${process.pid}`); fs.mkdirSync(old);
+  try {
+    try { execFileSync('sh', ['-c', 'git archive v5.0.0 server.js lib public | tar x -C "$0"', old], { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] }); if (!fs.existsSync(old + '/server.js')) throw 0; } catch { return t.skip('没有 v5.0.0 标签'); }
+    const script = path.join(old, 'server.js'), f = path.join(old, 'a.mp4'); execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=10:duration=1', '-pix_fmt', 'yuv420p', f]);
+    let s = await start({ script }); const dir = s.dir, id = (await s.admin.post('/api/admin/galleries', { title: 'Old' })).json.id; await addPhoto(s, id, 'a.jpg'); await s.stop();
+    s = await start({ dir }); const buf = fs.readFileSync(f), get = async () => (await s.admin.get('/api/admin/galleries/' + id)).json, tok = (await get()).actors[0].token;
+    const j = (await s.admin.post(`/api/admin/galleries/${id}/videos`, { filename: 'a.mp4', bytes: buf.length })).json;
+    await fetch(`${s.base}/api/admin/videos/${j.id}?at=0`, { method: 'PUT', headers: { cookie: s.admin.cookie(), 'content-type': 'application/octet-stream' }, body: buf });
+    let v; for (let i = 0; i < 200 && !v; i++) { v = (await get()).photos.find((p) => p.kind === 'video'); await new Promise((r) => setTimeout(r, 50)); }
+    await s.stop();
+    s = await start({ dir, script }); const c = s.client();
+    assert.equal((await c.get('/api/g/' + tok)).json.photos.length, 2); assert.equal((await c.get(`/i/${tok}/${v.id}/thumb`)).status, 200); assert.deepEqual((await c.get(`/i/${tok}/${v.id}/full`)).buf, buf); await addPhoto(s, id, 'b.jpg'); await s.stop();
+    s = await start({ dir }); assert.deepEqual((await get()).photos.map((p) => p.kind).sort(), ['photo', 'photo', 'video']); assert.equal((await s.client().get(`/i/${tok}/${v.id}/play`)).status, 200); await s.stop();
   } finally { fs.rmSync(old, { recursive: true, force: true }); }
 });

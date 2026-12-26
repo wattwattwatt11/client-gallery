@@ -39,6 +39,9 @@
 
   .drop { border: 1.5px dashed var(--line); padding: 28px; text-align: center; color: var(--muted); font-size: 14px; transition: all .2s; cursor: pointer; background: var(--bg); }
   .drop.over { border-color: var(--ink); color: var(--ink); background: #f3efe9; }
+  .thumb .kind { position: absolute; right: 4px; bottom: 22px; font-size: 10px; padding: 1px 6px; background: rgba(0,0,0,.65); color: #fff; }
+  .vjob { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; } .vjob > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .vjob .bad { color: #b3402f; }
+  #photoBox video { display: block; width: 100%; max-height: 60vh; background: #000; margin-bottom: 20px; }
   .progress { height: 3px; background: var(--line); margin-top: 12px; overflow: hidden; }
   .progress i { display: block; height: 100%; background: var(--ink); width: 0; transition: width .2s; }
 
@@ -427,7 +430,7 @@ function cardHtml(g) {
   return `<div class="card" data-id="${g.id}" tabindex="0"><div class="cover" style="${g.cover_id ? `background-image:url(/img/${g.cover_id}/thumb)` : ''}"></div>
     <div class="body"><div class="t">${esc(g.title)}</div><div class="muted" style="margin-bottom:8px">${esc(g.event_date || '')} ${esc(g.subtitle || '')}</div>
       <p class="next ${hot ? 'hot' : ''}">${esc(T(hot ? hot.text : g.status))}${g.todos.length > 1 ? ` <span class="muted">等 ${g.todos.length} 件</span>` : ''}</p>
-      ${linkBadge(g)}<span class="badge">原片 ${g.original_count}</span><span class="badge">精修 ${g.retouched_count}</span>${g.selected && g.offer_retouch ? `<span class="badge ${g.covered >= g.selected ? 'ok' : ''}">完成 ${g.covered} / ${g.selected}</span>` : ''}${g.unread ? `<span class="badge warn">未读备注 ${g.unread}</span>` : ''}
+      ${linkBadge(g)}<span class="badge">原片 ${g.original_count}</span><span class="badge">精修 ${g.retouched_count}</span>${g.video_count ? `<span class="badge">影片 ${g.video_count}</span>` : ''}${g.selected && g.offer_retouch ? `<span class="badge ${g.covered >= g.selected ? 'ok' : ''}">完成 ${g.covered} / ${g.selected}</span>` : ''}${g.unread ? `<span class="badge warn">未读备注 ${g.unread}</span>` : ''}
       <div class="foot">${g.last_activity ? `客户最后活动 ${local(g.last_activity)}` : '客户还没打开过'}${dl ? ' · ' + dl : ''}</div></div></div>`;
 }
 const trashList = (list) => `<p class="muted" style="margin-top:20px">删除的相册保留 30 天，之后自动永久删除。客户的链接已经打不开。</p>${list.length ? `<table><tbody>${list.map((g) => {
@@ -569,7 +572,7 @@ async function renderGallery(id, part) {
   $('view').innerHTML = `
     <div class="row between" style="margin-bottom:24px">
       <div><a href="#" class="muted" style="text-decoration:none">← 全部相册</a><h2>${esc(g.title)}</h2>
-        <div class="muted">${D.photos.length} 张照片 · ${fmtSize(totalSize)}</div></div>
+        <div class="muted">${D.photos.length - cnt('video')} 张照片${cnt('video') ? ` · 影片 ${cnt('video')}` : ''} · ${fmtSize(totalSize)}</div></div>
       <a class="btn" href="/g/${g.id}" target="_blank">预览客户页面 ↗</a>
     </div>
 
@@ -624,6 +627,7 @@ async function renderGallery(id, part) {
       <div class="tabs2">
         <button data-s="original" class="${setTab === 'original' ? 'active' : ''}">原片（调色后） ${cnt('original')}</button>
         <button data-s="retouched" class="${setTab === 'retouched' ? 'active' : ''}">精修 ${g.offer_retouch ? cnt('retouched') : '<span class="badge warn">不提供</span>'}</button>
+        <button data-s="video" class="${setTab === 'video' ? 'active' : ''}">影片 ${cnt('video')}</button>
       </div>
       ${setTab === 'retouched' ? `<div class="offer">
         <span>这个相册提供精修吗？</span>
@@ -632,10 +636,11 @@ async function renderGallery(id, part) {
       </div>` : ''}
       <div id="linkBox"></div>
       <div id="folderBox"></div>
+      <div id="videoBox"></div>
       <div class="drop" id="drop">
-        <div id="dropText">把${setTab === 'original' ? '调好色的原片' : '精修好的照片'}拖到这里，或 <u>点击选择文件</u><br><small>JPG / PNG / TIFF / WebP，同名文件会成为新版本，旧的留在历史里</small></div>
+        <div id="dropText">${setTab === 'video' ? '把影片拖到这里，或 <u>点击选择文件</u><br><small>MP4 / MOV，例如婚礼 SDE。同名文件会成为新版本。原档保留给客户下载，另外自动做一份适合在网页播放的</small>' : `把${setTab === 'original' ? '调好色的原片' : '精修好的照片'}拖到这里，或 <u>点击选择文件</u><br><small>JPG / PNG / TIFF / WebP / GIF 动图，同名文件会成为新版本，旧的留在历史里</small>`}</div>
         <div class="progress hidden" id="prog"><i></i></div>
-        <input type="file" id="file" multiple accept="image/*" hidden>
+        <input type="file" id="file" multiple accept="${setTab === 'video' ? VIDEO_ACCEPT : 'image/*,' + VIDEO_ACCEPT}" hidden>
       </div>
       <div class="sortbar">
         <span>照片顺序</span>
@@ -666,7 +671,7 @@ async function renderGallery(id, part) {
         </div>
         <div class="dlabel">主客户可以做什么 <span class="muted">· 亲友链接只能看照片和推荐，不能下载</span></div>
         <div class="row" style="gap:22px;margin-bottom:20px;font-size:14px">
-          ${[['allow_view', '打开相册看照片'], ['allow_select', '选片'], ['allow_download_retouched', '下载精修成片'], ['allow_download_original', '下载原片']].map(([k, t]) => `<label><input type="checkbox" name="${k}" ${g[k] ? 'checked' : ''}> ${t}</label>`).join('')}
+          ${[['allow_view', '打开相册看照片'], ['allow_select', '选片'], ['allow_download_retouched', '下载精修成片'], ['allow_download_original', '下载原片'], ['allow_download_video', '下载影片']].map(([k, t]) => `<label><input type="checkbox" name="${k}" ${g[k] ? 'checked' : ''}> ${t}</label>`).join('')}
         </div>
         <div class="row between">
           <button class="btn solid">保存设置</button>
@@ -757,7 +762,8 @@ async function renderGallery(id, part) {
   $('thumbs').innerHTML = list.map((p) => `
     <div class="thumb ${p.id === coverId ? 'cover' : ''} ${selected.has(p.id) ? 'sel' : ''}" data-id="${p.id}" style="background-image:url(/img/${p.id}/thumb?v=${p.v})" title="${esc(p.filename)}${p.taken_at ? '\n拍摄：' + p.taken_at.slice(0, 19) : ''}">
       ${favIds.has(p.id) ? '<span class="fav">♥</span>' : ''}
-      <div class="ops"><button data-ver="${p.id}">版本${p.version > 1 ? ' ' + p.version : ''}</button><button data-cover="${p.id}">设为封面</button><button data-del="${p.id}">删除</button></div>
+      <div class="ops"><button data-ver="${p.id}">${p.kind === 'video' ? '播放 / ' : ''}版本${p.version > 1 ? ' ' + p.version : ''}</button><button data-cover="${p.id}">设为封面</button><button data-del="${p.id}">删除</button></div>
+      ${p.kind === 'video' ? `<span class="kind">▶ ${fmtDur(p.duration)}</span>` : p.kind === 'gif' ? '<span class="kind">GIF</span>' : ''}
       <div class="fn">${showFolder && p.folder_id ? esc(folderById.get(p.folder_id)?.name) + ' · ' : ''}${esc(p.filename)}</div>
     </div>`).join('') || `<p class="muted">${setTab === 'original' && curFolder !== 'all' ? '这个文件夹还是空的，把照片拖到上面上传，或在「全部」里选中照片移动过来。' : ''}</p>`;
 
@@ -792,7 +798,7 @@ async function renderGallery(id, part) {
     await api('PATCH', '/api/admin/galleries/' + id, { cover_photo_id: +b.dataset.cover, cover_focus: '50% 50%' }); toast('封面已更新'); renderGallery(id);
   });
   $('thumbs').querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
-    if (!confirm('删除这张照片？历史版本也会一起删除，不能恢复。')) return;
+    if (!confirm(setTab === 'video' ? '删除这部影片？历史版本也会一起删除，不能恢复。' : '删除这张照片？历史版本也会一起删除，不能恢复。')) return;
     await api('DELETE', '/api/admin/photos/' + b.dataset.del); renderGallery(id);
   });
 
@@ -811,7 +817,7 @@ async function renderGallery(id, part) {
     };
   });
   $('sortEdit').onclick = () => openSort(id);
-  $('sortHint').textContent = [
+  $('sortHint').textContent = setTab === 'video' ? '' : [
     g.sort_mode === 'taken' && noTime ? `${noTime} 张读不到拍摄时间，排在最后` : '',
     unplaced ? `${unplaced} 张新上传的照片还没排过，暂时排在最后` : '',
   ].filter(Boolean).join(' · ');
@@ -822,13 +828,14 @@ async function renderGallery(id, part) {
   file.onchange = () => uploadFiles(id, [...file.files]);
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
-  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); uploadFiles(id, [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|tiff?|webp)$/i.test(f.name))); };
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); uploadFiles(id, [...e.dataTransfer.files].filter((f) => isVideo(f) || f.type.startsWith('image/') || /\.(jpe?g|png|tiff?|webp|gif)$/i.test(f.name))); };
+  renderVideos(id, D.videos);
 
   // 设置
   $('settings').onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target));
-    body.select_limit = +body.select_limit || 0; for (const k of ['allow_view', 'allow_select', 'allow_download_retouched', 'allow_download_original']) body[k] = e.target[k].checked ? 1 : 0;
+    body.select_limit = +body.select_limit || 0; for (const k of ['allow_view', 'allow_select', 'allow_download_retouched', 'allow_download_original', 'allow_download_video']) body[k] = e.target[k].checked ? 1 : 0;
     try { await api('PATCH', '/api/admin/galleries/' + id, body); } catch (err) { return toast(err.message); }
     toast('已保存'); renderGallery(id);
   };
@@ -869,7 +876,7 @@ function roundsHtml(kind) {
 }
 
 // ---------- 单张照片：原片关联、历史版本 ----------
-function pickFile(fn) { const i = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' }); i.onchange = () => i.files[0] && fn(i.files[0]); i.click(); }
+function pickFile(fn, accept = 'image/*') { const i = Object.assign(document.createElement('input'), { type: 'file', accept }); i.onchange = () => i.files[0] && fn(i.files[0]); i.click(); }
 async function uploadOne(id, f, query) {
   toast('正在上传…');
   const fd = new FormData(); fd.append('file', f);
@@ -888,6 +895,7 @@ async function openPhoto(pid) {
   const originals = D.photos.filter((x) => x.set_name === 'original'), src = originals.find((x) => x.id === p.source_photo_id);
   const twins = ret && src ? D.photos.filter((x) => x.set_name === 'retouched' && x.source_photo_id === src.id && x.id !== pid) : [];
   $('photoBox').innerHTML = `<div class="row between" style="margin-bottom:16px"><h2 style="font-size:24px;overflow-wrap:anywhere">${esc(p.filename)}</h2><button class="btn ghost small" id="phClose">关闭</button></div>
+    ${p.kind === 'video' ? `<video controls playsinline preload="metadata" poster="/img/${p.id}/web?v=${p.v}" src="/img/${p.id}/play?v=${p.v}"></video>` : ''}
     ${ret && originals.length ? `<div class="dlabel">对应的原片 <span class="muted">· ${src ? (p.source_state === 'auto' ? '按文件名自动配对' : '你指定的') : p.source_state === 'none' ? '没有对应原片' : '还没配对'}</span></div>
       <div class="row" style="margin-bottom:20px">${src ? `<img src="/img/${src.id}/thumb" alt="" style="width:90px;height:66px;object-fit:cover">` : ''}<input class="inl" id="srcIn" list="srcList" placeholder="输入原片文件名" value="${esc(src?.filename || '')}" aria-label="原片文件名" style="flex:1;min-width:180px"><datalist id="srcList">${originals.map((o) => `<option value="${esc(o.filename)}">`).join('')}</datalist><button class="btn small solid" id="srcSave">保存</button></div>` : ''}
     ${twins.length ? `<div class="offer"><span>同一张原片还有别的成片。如果这张只是重新导出的，可以合并成它的新版本：</span>${twins.map((t) => `<button class="btn small" data-merge="${t.id}">合并到 ${esc(t.filename)}</button>`).join('')}</div>` : ''}
@@ -896,7 +904,8 @@ async function openPhoto(pid) {
   if (!$('photoDlg').open) $('photoDlg').showModal();
   const run = async (m, u, b, msg) => { try { await api(m, u, b); toast(msg); $('photoDlg').close(); renderGallery(id); } catch (e) { alert(e.message); } };
   $('phClose').onclick = () => $('photoDlg').close();
-  $('verUp').onclick = () => pickFile((f) => uploadOne(id, f, 'replace=' + pid));
+  $('verUp').onclick = () => (p.kind === 'video' ? pickFile((f) => { $('photoDlg').close(); uploadVideos(id, [f], pid); }, VIDEO_ACCEPT) : pickFile((f) => uploadOne(id, f, 'replace=' + pid)));
+  $('photoDlg').addEventListener('close', () => $('photoBox').querySelector('video')?.pause(), { once: true });
   if ($('srcSave')) $('srcSave').onclick = () => {
     const v = $('srcIn').value.trim().toLowerCase(), hit = originals.filter((o) => o.filename.toLowerCase() === v || o.filename.replace(/\.[^.]+$/, '').toLowerCase() === v);
     if (hit.length !== 1) return alert(v ? '找不到这个文件名的原片，请从列表里选' : '请输入原片文件名');
@@ -1047,7 +1056,7 @@ function renderFolders(id, folders, originals) {
     ${folders.length > 1 ? '<p class="muted fhint">拖动文件夹可调整顺序 · 点选照片（按住 Shift 可连选）可批量移动到其他文件夹</p>' : folders.length ? '<p class="muted fhint">点选照片（按住 Shift 可连选）可批量移动到其他文件夹</p>' : ''}`;
 
   const where = cur ? `「${esc(cur.name)}」` : folders.length ? '「未分类」' : '';
-  if (!uploading) $('dropText').innerHTML = `把调好色的原片拖到这里${where ? `，会上传到${where}` : ''}，或 <u>点击选择文件</u><br><small>JPG / PNG / TIFF / WebP，同名文件会成为新版本，旧的留在历史里</small>`;
+  if (!uploading) $('dropText').innerHTML = `把调好色的原片拖到这里${where ? `，会上传到${where}` : ''}，或 <u>点击选择文件</u><br><small>JPG / PNG / TIFF / WebP / GIF 动图，同名文件会成为新版本，旧的留在历史里</small>`;
 
   $('folderBox').querySelectorAll('.fchip[data-key]').forEach((b) => b.onclick = () => {
     const k = b.dataset.key;
@@ -1108,7 +1117,7 @@ function openSort(id) {
     ? [...D.folders.map((f) => ({ name: f.name, items: photos.filter((p) => p.folder_id === f.id) })),
        { name: '未分类', items: photos.filter((p) => !p.folder_id) }].filter((x) => x.items.length)
     : [{ name: '', items: photos }];
-  $('sortSet').textContent = `· ${set === 'original' ? '原片' : '精修'} ${photos.length} 张`;
+  $('sortSet').textContent = `· ${{ original: '原片', retouched: '精修', video: '影片' }[set]} ${photos.length}`;
   const paint = () => {
     sortables.forEach((s) => s.destroy());
     $('sortBody').innerHTML = groups.map((gr, gi) => `${gr.name ? `<h4>${esc(gr.name)} · ${gr.items.length}</h4>` : ''}
@@ -1143,8 +1152,100 @@ $('sortDlg').addEventListener('close', () => { sortables.forEach((s) => s.destro
 
 const findFolder = (folders, key) => (typeof key === 'number' ? folders.find((f) => f.id === key) : null);
 
+// ---------- 影片 ----------
+const VIDEO_ACCEPT = 'video/mp4,video/quicktime,.mp4,.mov,.m4v';
+const isVideo = (f) => /\.(mp4|mov|m4v)$/i.test(f.name);
+const fmtDur = (s) => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = (n) => String(n).padStart(2, '0'); return (h ? h + ':' + p(m) : m) + ':' + p(s % 60); };
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+let vq = [], vnow = null, vpoll = null; // 排队中的、正在传的
+async function uploadVideos(id, files, replace) {
+  vq.push(...files.map((file) => ({ id, file, replace })));
+  if (setTab !== 'video' && D?.gallery.id === id) { setTab = 'video'; await renderGallery(id); } else refreshVideos(id);
+  if (vnow) return;
+  addEventListener('beforeunload', block);
+  while ((vnow = vq.shift())) {
+    const { file, id: gid } = vnow;
+    try { await sendVideo(vnow); toast('影片上传完成，正在处理'); }
+    catch (e) { if (!vnow.stop) alert(`${file.name}：${e.message}`); }
+    await refreshVideos(gid);
+  }
+  removeEventListener('beforeunload', block);
+}
+async function sendVideo(t) {
+  const url = `/api/admin/galleries/${t.id}/videos`, open = () => api('POST', url, { filename: t.file.name, bytes: t.file.size, replace: t.replace });
+  let j = await open(), fails = 0; const { chunk } = j;
+  t.job = j.id; refreshVideos(t.id);
+  while (j.status === 'uploading') {
+    if (t.stop) throw new Error('已取消');
+    t.sent = j.received; paintUpload();
+    const r = await putChunk(t, j, chunk);
+    if (r.ok) { j = r.data; fails = 0; continue; }
+    if (t.stop || r.status === 401 || r.status === 404) throw new Error(T(r.data.error) || '出错了');
+    // 断线：等一下再问服务器收到哪里，从那里接着传
+    if (++fails > 8) throw new Error('网络一直断线，影片还没传完。再选一次同一个文件，就会从断掉的地方接着传。');
+    await pause(Math.min(30, 2 ** fails) * 1000);
+    if (r.data.received !== undefined) j = { ...j, received: r.data.received, status: r.data.status || j.status };
+    else try { j = await open(); } catch {}
+  }
+}
+const putChunk = (t, j, chunk) => new Promise((resolve) => {
+  const x = t.xhr = new XMLHttpRequest();
+  const end = () => { let data = {}; try { data = JSON.parse(x.responseText); } catch {} resolve({ ok: x.status === 200, status: x.status, data }); };
+  x.upload.onprogress = (e) => { t.sent = j.received + e.loaded; paintUpload(); };
+  x.onload = x.onerror = x.onabort = x.ontimeout = end;
+  x.open('PUT', `/api/admin/videos/${j.id}?at=${j.received}`); x.timeout = 300e3;
+  x.setRequestHeader('Content-Type', 'application/octet-stream');
+  x.send(t.file.slice(j.received, j.received + chunk));
+});
+function paintUpload() {
+  const el = document.querySelector(`[data-job="${vnow?.job}"]`); if (!el) return;
+  const f = Math.min(1, (vnow.sent || 0) / vnow.file.size);
+  el.querySelector('i').style.width = f * 100 + '%'; el.querySelector('small').textContent = `正在上传 ${Math.floor(f * 100)}% · ${fmtSize(vnow.file.size)}`;
+}
+async function refreshVideos(id) {
+  clearTimeout(vpoll);
+  if (location.hash.slice(1).split('/')[0] !== id || D?.gallery.id !== id) return;
+  let list; try { list = await api('GET', `/api/admin/galleries/${id}/videos`); } catch { vpoll = setTimeout(refreshVideos, 10000, id); return; }
+  if (D?.gallery.id !== id) return;
+  // 少了一部正在处理的 = 做好了。正在改设置或看弹窗时不重画，免得打到一半的字不见
+  const done = D.videos.some((j) => j.status === 'processing' && !list.some((x) => x.id === j.id)) || D.videoDone;
+  D.videos = list;
+  if (done) {
+    const form = $('settings'), busy = document.querySelector('dialog[open]') || (form && [...form.elements].some((e) => (e.type === 'checkbox' ? e.checked !== e.defaultChecked : 'defaultValue' in e && e.value !== e.defaultValue)));
+    if (!busy) { toast('影片处理好了'); return renderGallery(id); }
+    D.videoDone = true;
+  }
+  renderVideos(id, list);
+}
+function renderVideos(id, list) {
+  clearTimeout(vpoll);
+  const box = $('videoBox'); if (!box) return;
+  const wait = vq.filter((t) => t.id === id);
+  const line = (j) => {
+    const mine = vnow?.job === j.id;
+    const text = j.status === 'failed' ? `<span class="bad">${esc(T(j.error))}</span>` : j.status === 'processing' ? (j.percent ? `正在做成网页播放的版本 ${j.percent}%，可以离开这个页面` : '等待处理，可以离开这个页面')
+      : mine ? '正在上传…' : `上传中断，停在 ${Math.floor(j.received / j.bytes * 100)}%。再选一次同一个文件，就会接着传`;
+    const w = j.status === 'processing' ? j.percent : j.received / j.bytes * 100;
+    return `<div class="vjob" data-job="${j.id}"><div>${esc(j.filename)}<br><small class="muted">${text}</small>${j.status === 'failed' ? '' : `<div class="progress"><i style="width:${w}%"></i></div>`}</div><button class="btn small ghost" data-vdel="${j.id}">${j.status === 'failed' ? '知道了' : '取消'}</button></div>`;
+  };
+  box.innerHTML = (D.videoDone ? '<div class="offer"><span>影片处理好了，刷新后会看到。还没保存的设置请先保存。</span></div>' : '') + list.map(line).join('') + wait.map((t) => `<div class="vjob"><div>${esc(t.file.name)}<br><small class="muted">排队等待上传</small></div></div>`).join('');
+  box.querySelectorAll('[data-vdel]').forEach((b) => b.onclick = async () => {
+    const j = list.find((x) => x.id === b.dataset.vdel);
+    if (j.status !== 'failed' && !confirm('取消这部影片？已经上传的部分会删掉。')) return;
+    if (vnow?.job === j.id) { vnow.stop = true; vnow.xhr?.abort(); }
+    try { await api('DELETE', '/api/admin/videos/' + j.id); } catch {}
+    D.videos = D.videos.filter((x) => x.id !== j.id); refreshVideos(id);
+  });
+  paintUpload();
+  if (list.some((j) => j.status === 'processing')) vpoll = setTimeout(refreshVideos, 3000, id);
+}
+
 let uploading = false;
 async function uploadFiles(id, files) {
+  const films = files.filter(isVideo);
+  if (films.length) uploadVideos(id, films);
+  files = files.filter((f) => !isVideo(f));
+  if (files.length && (setTab === 'video' || films.length)) return toast('照片和影片请分开上传：照片放「原片」或「精修」');
   if (!files.length || uploading) return;
   uploading = true;
   const set = setTab, total = files.length;
@@ -1245,7 +1346,7 @@ const ACTION = {
   archive: '归档相册', unarchive: '取消归档', gallery_trash: '放进回收站', gallery_restore: '从回收站恢复',
   ev_visit: '打开相册', ev_view: '放大看', ev_download: '下载成功', ev_zip_start: '开始打包下载', ev_zip: '打包下载完成', ev_zip_fail: '打包失败',
 };
-const SETTING = { title: '标题', subtitle: '副标题', event_date: '拍摄日期', select_limit: '可选张数', cover_photo_id: '封面', allow_view: '允许查看', allow_select: '允许选片', allow_download_original: '下载原片', allow_download_retouched: '下载精修', offer_retouch: '提供精修', submitted_at: '提交状态', welcome: '欢迎文字', story: '拍摄故事' };
+const SETTING = { title: '标题', subtitle: '副标题', event_date: '拍摄日期', select_limit: '可选张数', cover_photo_id: '封面', allow_view: '允许查看', allow_select: '允许选片', allow_download_original: '下载原片', allow_download_retouched: '下载精修', allow_download_video: '下载影片', offer_retouch: '提供精修', submitted_at: '提交状态', welcome: '欢迎文字', story: '拍摄故事' };
 const parse = (v) => { try { return JSON.parse(v); } catch { return v; } };
 function auditDetail(r) {
   const b = parse(r.before), a = parse(r.after);

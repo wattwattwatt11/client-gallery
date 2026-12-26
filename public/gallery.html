@@ -103,7 +103,8 @@
   dialog .btn { width: 100%; min-height: 48px; white-space: normal; }
   dialog .meta { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
   .dlmore { margin-top: 22px; border-top: 1px solid var(--line); }
-  .dlmore button { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 52px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; color: var(--ink); align-items: center; }
+  .dlmore button, .dlmore .film { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 52px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; color: var(--ink); align-items: center; text-decoration: none; }
+  .dlmore .film span { min-width: 0; overflow-wrap: anywhere; }
   .dlmore small { color: var(--muted); white-space: nowrap; }
   .pbar { height: 4px; background: var(--line); margin: 16px 0 10px; overflow: hidden; }
   .pbar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .3s; }
@@ -193,6 +194,11 @@
   dialog textarea { width: 100%; min-height: 88px; padding: 10px 12px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; margin: 8px 0 12px; }
   dialog .facts { margin: 0 0 14px; padding: 0; list-style: none; } dialog .facts li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   dialog .hot { background: #fdf3e6; color: #8a5a14; padding: 12px 14px; margin: 0 0 14px; }
+  /* 影片 */
+  .tile .play { position: absolute; inset: 0; margin: auto; width: 60px; height: 60px; border-radius: 50%; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.7); pointer-events: none; }
+  .tile .play::after { content: ''; position: absolute; left: 24px; top: 19px; border: solid transparent; border-width: 10px 0 10px 16px; border-left-color: #fff; }
+  .tile .dur { position: absolute; right: 8px; bottom: 8px; font-size: 12px; padding: 2px 8px; background: rgba(0,0,0,.6); color: #fff; pointer-events: none; }
+  #lbVideo { max-width: 100%; max-height: 100%; background: #000; outline: none; }
   /* 并排比较 */
   #cmp { position: fixed; inset: 0; z-index: 110; background: var(--bg); display: flex; flex-direction: column; }
   #cmp .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; font-size: 13px; }
@@ -312,6 +318,7 @@
   <div class="stage" id="lbStage">
     <button class="nav prev" id="lbPrev" aria-label="上一张"><svg class="icon"><use href="#i-left"/></svg></button>
     <img id="lbImg" alt="">
+    <video id="lbVideo" class="hidden" controls playsinline preload="metadata"></video>
     <button class="nav next" id="lbNext" aria-label="下一张"><svg class="icon"><use href="#i-right"/></svg></button>
   </div>
   <div class="bottom">
@@ -348,6 +355,9 @@ const gid = location.pathname.split('/').pop();
 const $ = (id) => document.getElementById(id);
 let G, photos = [], folders = [], favs = new Map(), revs = new Map(), sugs = new Map(), marks = new Map(), msgs = new Map(), round = 0, tab = null, filter = 'all', view = [], cur = -1;
 // 图片网址带版本号：摄影师替换同名照片后，浏览器会拿到新图
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches; // 系统设了减少动态效果：相册里的动图先不动，点开才动
+const big = (p) => img(p, p.kind === 'gif' ? 'anim' : 'web');
+const fmtDur = (s) => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, two = (n) => String(n).padStart(2, '0'); return (h ? h + ':' + two(m) : m) + ':' + two(s % 60); };
 const img = (p, size) => `/i/${gid}/${p.id}/${size}${p.v ? '?v=' + p.v : ''}`;
 
 // ---------- 中英文 ----------
@@ -447,12 +457,12 @@ const byset = (s) => photos.filter((p) => p.set_name === s);
 const proofOn = () => !!G.offer_retouch;
 // 亲友链接：♡ 是「推荐」，不影响主客户的正式选片
 const isGuest = () => G.role === 'guest';
-const canPick = (p) => p.set_name === 'original' && G.can.select;
+const canPick = (p) => p.set_name === 'original' && p.kind !== 'gif' && G.can.select;
 const canDl = (p) => G.can[p.set_name];
 // 网页只允许执行自己的脚本，所以事件都写在这里，不写在标签上
 document.addEventListener('load', (e) => { if (e.target.matches?.('.tile img')) e.target.classList.add('loaded'); }, true);
 $('enter').onclick = () => ($('intro').classList.contains('hidden') ? document.querySelector('nav') : $('intro')).scrollIntoView({ behavior: 'smooth' });
-const dlTitle = (p) => L(p.set_name === 'retouched' ? '下载精修成片' : '下载原片（调色后）');
+const dlTitle = (p) => L(p.set_name === 'video' ? '下载影片' : p.set_name === 'retouched' ? '下载精修成片' : '下载原片（调色后）');
 // 精修微调：客户对精修照片标「需要微调」
 const canRev = (p) => p.set_name === 'retouched' && proofOn() && !isGuest();
 const revPending = () => [...revs.values()].filter((r) => !r.done_at);
@@ -485,13 +495,13 @@ function render() {
   atHero(); // 要在封面样式定下来之后，高度才对
   if (G.cover_id) Object.assign($('coverImg').style, { backgroundImage: `url(/i/${gid}/${G.cover_id}/web)`, backgroundPosition: G.cover_focus || '50% 50%' });
   // 已交付精修时默认先看精修，否则先看全部照片选片
-  if (!tab || (!viewFor(tab).length && tab !== 'favorites')) tab = byset('retouched').length && (G.submitted_at || G.delivered_at || isGuest()) ? 'retouched' : 'original';
+  if (!tab || (!viewFor(tab).length && tab !== 'favorites')) tab = byset('retouched').length && (G.submitted_at || G.delivered_at || isGuest()) ? 'retouched' : byset('video').length && !byset('original').length ? 'video' : 'original';
   refresh();
 }
 
 // 使用说明：只写确定的事；版权和社交平台使用的说明由摄影师自己填
 function renderGuide() {
-  const has = (s) => byset(s).length > 0, dl = G.can.original || G.can.retouched, out = [];
+  const has = (s) => byset(s).length > 0, dl = ['original', 'retouched', 'video'].some((s) => G.can[s] && has(s)), out = [];
   if (has('retouched') && has('original')) out.push(L('「精修」是完成修图的成片；「全部照片」调好了颜色，没有逐张精修。'));
   if (dl) {
     out.push(L('建议下载后存两份，例如电脑一份、云端或移动硬盘一份。'));
@@ -517,7 +527,8 @@ function renderTabs() {
   if (byset('retouched').length) groupA.push(['retouched', L('精修'), byset('retouched').length]);
   if (byset('original').length && proofOn()) groupA.push(['favorites', L(isGuest() ? '♥ 我推荐的' : '♥ 我的选片'), favs.size]);
   if (sugs.size) groupA.push(['suggested', L('亲友推荐'), sugs.size]);
-  groupB.push(['original', L('全部照片'), byset('original').length]);
+  if (byset('video').length) groupA.push(['video', L('影片'), byset('video').length]);
+  if (byset('original').length || !groupA.length) groupB.push(['original', L('全部照片'), byset('original').length]);
   for (const f of folders) {
     const n = viewFor('f:' + f.id).length;
     if (n) groupB.push(['f:' + f.id, esc(f.name), n]);
@@ -525,7 +536,7 @@ function renderTabs() {
   const other = viewFor('f:none').length;
   if (folders.length && other && other < byset('original').length) groupB.push(['f:none', L('其他'), other]);
   const btn = ([k, label, n]) => `<button class="tab ${k === tab ? 'active' : ''}" data-k="${k}">${label}<span class="n">${n}</span></button>`;
-  $('tabs').innerHTML = groupA.map(btn).join('') + (groupA.length ? '<span class="tab-sep"></span>' : '') + groupB.map(btn).join('');
+  $('tabs').innerHTML = groupA.map(btn).join('') + (groupA.length && groupB.length ? '<span class="tab-sep"></span>' : '') + groupB.map(btn).join('');
   $('tabs').querySelectorAll('.tab').forEach((b) => b.onclick = () => { const past = scrollY > topY(); tab = b.dataset.k; filter = 'all'; refresh(); if (past) scrollTo(0, topY()); });
   // 只滑动标签列本身；选中的停在中间，两边都看得到还有别的
   const on = $('tabs').querySelector('.tab.active'), box = $('tabs');
@@ -541,7 +552,7 @@ for (const id of ['tabs', 'filters']) $(id).addEventListener('scroll', (e) => fa
 
 function renderNotice() {
   const n = $('notice'); n.className = 'notice';
-  const proofing = proofOn() && byset('original').length && tab !== 'retouched';
+  const proofing = proofOn() && byset('original').length && !['retouched', 'video'].includes(tab);
   if (tab === 'retouched' && proofOn() && !isGuest()) {
     const pend = revPending().length, wait = revWait().length;
     const head = G.delivered_at ? L('<strong>成片已交付 ✨</strong> 点右上角「下载」可以一次拿到全部。') + '<br>' : '';
@@ -574,14 +585,14 @@ function renderNotice() {
 // 筛选：选片用
 const FILTERS = [
   ['all', '全部', () => true],
-  ['todo', '未决定', (p) => !markOf(p)],
+  ['todo', '未决定', (p) => canPick(p) && !markOf(p)],
   ['maybe', '备选', (p) => markOf(p) === 'maybe'],
   ['yes', '已确定', (p) => markOf(p) === 'yes'],
   ['noted', '有备注', (p) => !!favs.get(p.id)],
   ['bare', '未写备注', (p) => favs.has(p.id) && !favs.get(p.id)],
   ['no', '已排除', (p) => markOf(p) === 'no'],
 ];
-const filterOn = () => proofOn() && !isGuest() && !['retouched', 'suggested'].includes(tab) && G.can.select;
+const filterOn = () => proofOn() && !isGuest() && !['retouched', 'suggested', 'video'].includes(tab) && G.can.select;
 let picking = null; // 正在挑要比较的照片
 function renderFilters() {
   const box = $('filters'), all = viewFor(tab), show = filterOn() && all.length > 0;
@@ -605,11 +616,12 @@ function renderGrid() {
   view = renderFilters();
   // 排列：justified 等高行 / masonry 瀑布流 / square 方格
   // 照片大小：small 小（与最初版本一样）/ regular 标准 / large 大
-  const style = G.grid_style || 'justified', size = G.thumb_size || 'regular', mobile = innerWidth < 760;
+  const films = tab === 'video', style = films ? 'masonry' : G.grid_style || 'justified', size = G.thumb_size || 'regular', mobile = innerWidth < 760;
   const grid = $('grid');
   const W = grid.clientWidth || innerWidth;
   const target = { small: 280, regular: 380, large: 520 }[size]; // 电脑上每列的目标宽度
-  const cols = mobile
+  // 影片放大一点
+  const cols = films ? (mobile ? 1 : view.filter((p) => p.height > p.width).length > view.length / 2 ? 3 : 2) : mobile
     ? (style === 'square' ? { small: 4, regular: 3, large: 2 } : { small: 3, regular: 2, large: 1 })[size]
     : Math.max(2, Math.round(W / target));
   const H = (mobile ? { small: 150, regular: 190, large: 240 } : { small: 280, regular: 360, large: 460 })[size];
@@ -625,8 +637,8 @@ function renderGrid() {
     const shown = style === 'justified' ? `${Math.round(r * H)}px` : `${Math.ceil(100 / cols)}vw`;
     return `<div class="tile ${on ? 'heart-on' : ''} ${revOn ? 'rev-on' : ''} ${markOf(p) === 'no' && filter !== 'no' ? 'out' : ''}" data-i="${i}" ${box}>
       <i style="display:block;padding-bottom:${pad}%"></i>
-      <img loading="lazy" src="${img(p, 'thumb')}" srcset="${img(p, 'thumb')} ${tw}w, ${img(p, 'web')} ${ww}w" sizes="${shown}" alt="${esc(p.filename)}">
-      <div class="overlay"></div>
+      <img loading="lazy" ${p.kind === 'gif' && !still ? `src="${img(p, 'anim')}"` : `src="${img(p, 'thumb')}" srcset="${img(p, 'thumb')} ${tw}w, ${img(p, 'web')} ${ww}w" sizes="${shown}"`} alt="${esc(p.filename)}">
+      <div class="overlay"></div>${p.kind === 'video' ? `<span class="play"></span><span class="dur">${fmtDur(p.duration)}</span>` : ''}
       <span class="tags">${tags(p)}</span>
       ${pn >= 0 ? `<span class="pickn">${pn + 1}</span>` : ''}
       <div class="acts">
@@ -683,7 +695,7 @@ function renderSelbar() {
   const revShow = tab === 'retouched' && proofOn() && !revLocked() && revPending().length > 0;
   $('revbar').classList.toggle('hidden', !revShow);
   $('revCount').textContent = revPending().length;
-  const show = !revShow && tab !== 'retouched' && G.can.select && byset('original').length > 0 && !G.submitted_at;
+  const show = !revShow && !['retouched', 'video'].includes(tab) && G.can.select && byset('original').length > 0 && !G.submitted_at;
   $('selbar').classList.toggle('hidden', !show);
   $('selCount').textContent = favs.size;
   $('selWord').textContent = L(isGuest() ? '已推荐' : '已选');
@@ -733,7 +745,7 @@ function askChange() {
 }
 
 // ---------- 下载 ----------
-function renderDownloads() { $('dlBtn').classList.toggle('hidden', !G.can.original && !G.can.retouched); }
+function renderDownloads() { $('dlBtn').classList.toggle('hidden', !['original', 'retouched', 'video'].some((s) => G.can[s] && byset(s).length)); }
 const fmtSize = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB');
 // 按 20 Mbps 估算
 const fmtWait = (b) => { const m = b * 8 / 20e6 / 60; return m < 1 ? L('不到 1 分钟') : L('约 {n} 分钟', { n: Math.ceil(m) }); };
@@ -746,7 +758,16 @@ $('dlDlg').addEventListener('close', () => clearTimeout(dlTimer));
 async function openDownloads() {
   let list;
   try { list = await api('GET', `/api/g/${gid}/downloads`); } catch (e) { return toast(e.message); }
-  if (!list.length) return toast('还没有可以下载的照片');
+  const films = G.can.video ? byset('video') : [];
+  if (!list.length && !films.length) return toast('还没有可以下载的照片');
+  // 影片很大，不放进 ZIP，逐个直接下载
+  const filmRows = films.length ? `<div class="dlmore">${films.map((p) => `<a class="film" href="/i/${gid}/${p.id}/full" download><span>${esc(p.filename)}<br><small>${L('影片')} · ${fmtDur(p.duration)}</small></span><small>${fmtSize(p.size)}</small></a>`).join('')}</div>` : '';
+  if (!list.length) {
+    $('dlTitle').textContent = L('下载影片');
+    $('dlBody').innerHTML = `<p class="meta" style="margin-top:0">${L('下载的是原档。建议连接 Wi-Fi。')}</p>${filmRows}`;
+    if (!$('dlDlg').open) $('dlDlg').showModal();
+    return;
+  }
   // 主按钮：有精修就是全部成片，否则是全部照片
   const main = list.find((x) => x.scope === 'retouched') || list.find((x) => x.scope === 'original') || list[0];
   const rest = list.filter((x) => x !== main);
@@ -754,7 +775,7 @@ async function openDownloads() {
   $('dlTitle').textContent = L('下载照片');
   $('dlBody').innerHTML = `<button class="btn solid" data-s="0">${L(main.scope === 'retouched' ? '下载全部成片' : '下载全部照片')}</button>
     <p class="meta">${esc(dlLabel(main))} ${info(main)} · ${L('预计{time}', { time: fmtWait(main.bytes) })}<br>${L(SCOPE_NOTE[main.scope] || '')}</p>
-    ${rest.length ? `<div class="dlmore">${rest.map((x, i) => `<button data-s="${i + 1}"><span>${x.scope.startsWith('folder:') ? L('文件夹「{name}」', { name: esc(x.label) }) : x.scope === 'favorites' ? L('我选的照片') : esc(dlLabel(x))}<br><small>${L(SCOPE_NOTE[x.scope] || '调色原片')}</small></span><small>${info(x)}</small></button>`).join('')}</div>` : ''}`;
+    ${rest.length ? `<div class="dlmore">${rest.map((x, i) => `<button data-s="${i + 1}"><span>${x.scope.startsWith('folder:') ? L('文件夹「{name}」', { name: esc(x.label) }) : x.scope === 'favorites' ? L('我选的照片') : esc(dlLabel(x))}<br><small>${L(SCOPE_NOTE[x.scope] || '调色原片')}</small></span><small>${info(x)}</small></button>`).join('')}</div>` : ''}${filmRows ? `<p class="meta" style="margin:20px 0 0">${L('影片不在 ZIP 里，请逐个下载：')}</p>${filmRows}` : ''}`;
   const all = [main, ...rest];
   $('dlBody').querySelectorAll('[data-s]').forEach((b) => b.onclick = () => confirmDownload(all[+b.dataset.s]));
   if (!$('dlDlg').open) $('dlDlg').showModal();
@@ -881,11 +902,12 @@ function updateTile(p) {
 }
 
 // ---------- 灯箱 ----------
+function stopFilm() { const v = $('lbVideo'); if (!v.getAttribute('src')) return; v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); }
 function openLb(i) { cur = i; $('lb').classList.remove('hidden'); document.body.style.overflow = 'hidden'; updateLb(); }
 async function closeLb() {
   const last = view[cur];
   saveNote();
-  cur = -1; $('lb').classList.add('hidden'); document.body.style.overflow = '';
+  stopFilm(); cur = -1; $('lb').classList.add('hidden'); document.body.style.overflow = '';
   if (tab === 'favorites' || filter !== 'all') renderGrid();
   // 回到刚才看的那一张
   const t = last && $('grid').querySelector(`.tile[data-i="${view.indexOf(last)}"]`), box = t?.getBoundingClientRect();
@@ -893,7 +915,11 @@ async function closeLb() {
 }
 function updateLb() {
   const p = view[cur]; if (!p) return closeLb();
-  $('lbImg').src = img(p, 'web');
+  const film = p.kind === 'video', v = $('lbVideo'), src = film ? img(p, 'play') : '';
+  $('lbImg').classList.toggle('hidden', film); v.classList.toggle('hidden', !film);
+  if (!film) $('lbImg').src = big(p);
+  // 同一部影片不要重新载入，不然画面一更新就会从头播
+  if ((v.getAttribute('src') || '') !== src) { stopFilm(); if (film) { v.poster = img(p, 'web'); v.src = src; } }
   // 停留超过 1 秒才算看过这张（快速翻页不计）
   clearTimeout(updateLb._t);
   updateLb._t = setTimeout(() => { if (view[cur] === p) fetch(`/api/g/${gid}/view/${p.id}`, { method: 'POST' }).catch(() => {}); }, 1000);
@@ -924,7 +950,7 @@ function updateLb() {
   note.dataset.kind = kind; note.dataset.pid = p.id;
   renderChat(p);
   $('lbSug').textContent = (sugs.get(p.id) || []).map((x) => L('{name}推荐', { name: x.name }) + (x.note ? (en ? ': ' : '：') + x.note : '')).join('　');
-  [view[cur - 1], view[cur + 1]].forEach((n) => { if (n) new Image().src = img(n, 'web'); });
+  [view[cur - 1], view[cur + 1]].forEach((n) => { if (n) new Image().src = big(n); });
 }
 // 和摄影师的对话 + 对更新后成片的回应
 function renderChat(p) {
@@ -1016,7 +1042,7 @@ $('lbRev').onclick = async () => { await saveNote(); toggleRev(view[cur]); };
 document.addEventListener('keydown', (e) => {
   if ($('dlDlg').open || $('askDlg').open || e.target.tagName === 'TEXTAREA') return;
   if (cmp) { if (e.key === 'Escape') closeCmp(); else if (e.key === 'ArrowLeft') cmpGo(-1); else if (e.key === 'ArrowRight') cmpGo(1); return; }
-  if (cur < 0) return;
+  if (cur < 0 || (e.target.tagName === 'VIDEO' && e.key.startsWith('Arrow'))) return; // 影片自己用左右键快进
   if (e.key === 'ArrowLeft') go(-1);
   else if (e.key === 'ArrowRight') go(1);
   else if (e.key === 'Escape') closeLb();
@@ -1025,7 +1051,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'f' && canRev(view[cur])) toggleRev(view[cur]);
 });
 let tx = null;
-$('lbStage').addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
+$('lbStage').addEventListener('touchstart', (e) => { tx = e.target.tagName === 'VIDEO' ? null : e.touches[0].clientX; }, { passive: true });
 $('lbStage').addEventListener('touchend', (e) => {
   if (tx === null) return;
   const dx = e.changedTouches[0].clientX - tx; tx = null;
