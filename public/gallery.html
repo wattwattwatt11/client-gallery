@@ -85,15 +85,16 @@
   nav .brand { font-family: var(--serif); font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
   nav .tabs { display: flex; gap: 4px; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   nav .tabs::-webkit-scrollbar { display: none; }
-  nav .tab-sep { flex: none; width: 1px; height: 16px; background: var(--line); margin: 0 18px; }
   nav .tab { background: none; border: 0; padding: 8px 12px; font-size: 13px; letter-spacing: .06em; color: var(--muted); border-bottom: 1px solid transparent; white-space: nowrap; }
   nav .tab.active { color: var(--ink); border-bottom-color: var(--fill, var(--ink)); }
   /* 横向可以滑动时，哪一边还有内容就在哪一边淡出 */
   .fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
   .fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); }
   .fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
-  nav .tab .n { font-size: 11px; opacity: .7; margin-left: 2px; }
-  nav .actions { flex: 1; display: flex; justify-content: flex-end; }
+  nav .actions { flex: 1; display: flex; justify-content: flex-end; margin-right: -12px; }
+  nav .act { min-width: 44px; height: 44px; padding: 0 12px; border: 0; background: none; color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  nav .act b { font-size: 13px; font-weight: 400; } nav .act b:empty { display: none; }
+  nav .act.on { box-shadow: inset 0 -1px var(--ink); }
   dialog { border: 0; padding: 0; width: min(480px, calc(100% - 24px)); max-height: 88dvh; background: var(--surface); color: var(--ink); }
   dialog::backdrop { background: rgba(20,18,15,.5); }
   dialog .dhead { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px 0; }
@@ -113,7 +114,7 @@
   .part .ok { color: #2f6b40; }
 
   main { max-width: 1600px; margin: 0 auto; padding: 24px 24px 140px; }
-  .notice { text-align: center; color: var(--muted); font-size: 14px; line-height: 1.8; margin: 8px auto 28px; max-width: 640px; }
+  .notice { text-align: center; color: var(--muted); font-size: 14px; line-height: 1.8; margin: 8px auto 28px; max-width: 640px; text-wrap: balance; }
   .notice strong { color: var(--ink); font-weight: 500; }
   .notice.done { color: #3d7a4f; }
   .empty { text-align: center; color: var(--muted); padding: 80px 0; font-family: var(--serif); font-size: 22px; }
@@ -144,23 +145,16 @@
   #filters::-webkit-scrollbar { display: none; }
   #filters button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); white-space: nowrap; }
   #filters button.on { border-color: var(--ink); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-  #filters .res { flex: none; font-size: 13px; color: var(--muted); margin-left: auto; padding-left: 8px; }
+  #filters .res { flex: none; font-size: 13px; color: var(--muted); }
   .tile .pickn { position: absolute; inset: 0; background: rgba(0,0,0,.35); color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; }
   #topBtn { position: fixed; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 55; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 4px 16px rgba(0,0,0,.1); font-size: 13px; }
   /* 底部选片栏 */
-  .ring { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: conic-gradient(#fff calc(var(--p) * 1%), rgba(255,255,255,.25) 0); }
-  .ring i { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 14px; }
-  #selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--ink); color: #fff; padding: 14px 24px calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: wrap; }
-  #selbar .count { font-size: 14px; letter-spacing: .05em; }
-  #selbar .count b { font-family: var(--serif); font-size: 26px; font-weight: 400; margin: 0 4px; }
-  #selbar .btn { border-color: rgba(255,255,255,.6); color: #fff; }
-  #selbar .btn:hover { background: #fff; color: var(--ink); }
-  #selbar .btn.solid { background: #fff; color: var(--ink); border-color: #fff; }
-  #revbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: #6b4a1c; color: #fff; padding: 14px 24px calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: wrap; }
-  #revbar .count b { font-family: var(--serif); font-size: 26px; font-weight: 400; margin: 0 4px; }
-  #revbar .btn { background: #fff; color: #6b4a1c; border-color: #fff; }
-  body.at-hero #selbar, body.at-hero #revbar { transform: translateY(100%); }
-  #selbar, #revbar { transition: transform .3s; }
+  #selbar, #revbar { position: fixed; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 60; width: max-content; max-width: calc(100% - 24px); margin: 0 auto; padding: 6px 6px 6px 20px; border-radius: 30px; display: flex; align-items: center; gap: 16px; background: var(--ink); color: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.18); transition: transform .3s; }
+  #selbar .count, #revbar .count { border: 0; background: none; color: inherit; padding: 0; min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; white-space: nowrap; }
+  #selbar b, #revbar b { font-weight: 500; margin: 0 4px; }
+  #selbar .btn, #revbar .btn { min-height: 44px; padding: 0 20px; border-radius: 22px; background: #fff; border-color: #fff; color: var(--ink); }
+  #revbar { background: #6b4a1c; } #revbar .btn { color: #6b4a1c; }
+  body.at-hero #selbar, body.at-hero #revbar { transform: translateY(200%); }
 
   /* 灯箱 */
   #lb { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; }
@@ -174,17 +168,16 @@
   #lb .nav { position: absolute; top: 0; bottom: 0; width: 64px; border: 0; background: none; color: var(--ink); display: flex; align-items: center; justify-content: center; }
   #lb .nav.prev { left: 0; } #lb .nav.next { right: 0; }
   #lb .nav .icon { width: 28px; height: 28px; stroke-width: 1.2; }
-  #lb .bottom { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); text-align: center; min-height: 52px; }
-  #lb .counter { font-size: 12px; color: var(--muted); letter-spacing: .1em; }
+  #lb .bottom { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); text-align: center; }
   #lb .sug { font-size: 13px; color: #8a5a14; margin-top: 6px; }
   #lb .sug:empty { display: none; }
-  #lb textarea { width: 100%; max-width: 560px; border: 1px solid var(--line); background: var(--surface); padding: 10px 12px; font-size: 13px; resize: vertical; outline: none; margin-top: 8px; min-height: 76px; max-height: 40vh; }
-  #lb textarea:focus { border-color: var(--ink); }
+  #lb textarea { width: 100%; max-width: 560px; border: 1px solid var(--line); background: var(--surface); padding: 10px 12px; font-size: 13px; resize: none; outline: none; height: 44px; line-height: 1.5; }
+  #lb textarea:focus { border-color: var(--ink); } #lb textarea:focus, #lb textarea:not(:placeholder-shown) { height: 76px; }
 
-  #lb .marks { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+  #lb .marks { display: flex; justify-content: center; gap: 8px; margin: 0 0 8px; }
   .marks button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--ink); }
   .marks button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
-  #lbState { font-size: 12px; color: var(--muted); min-height: 18px; margin-top: 4px; }
+  #lbState { font-size: 12px; color: var(--muted); margin-top: 4px; } #lbState:empty { display: none; }
   #lbState.bad { color: #b3261e; } #lbState button { border: 0; background: none; text-decoration: underline; color: inherit; padding: 8px; }
   #lbChat { max-width: 560px; margin: 8px auto 0; text-align: left; font-size: 13px; line-height: 1.6; max-height: 26vh; overflow: auto; }
   #lbChat div { padding: 6px 0; border-bottom: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -213,10 +206,10 @@
     #lb textarea { font-size: 16px; }
     #filters { margin: 0 6px 14px; } .sec { margin-left: 6px; }
     nav .bar { flex-wrap: wrap; padding: 10px 16px; gap: 6px; }
-    nav .brand { font-size: 18px; flex-basis: 60%; }
-    nav .actions { flex: 0; order: 2; }
+    nav .brand { font-size: 18px; flex: 1; }
+    nav .actions { flex: none; order: 2; } nav .tabs:empty { display: none; }
     nav .tabs { order: 3; width: 100%; overflow-x: auto; }
-    nav .tab { min-height: 44px; } nav .tab-sep { margin: 0 8px; }
+    nav .tab { min-height: 44px; }
     .btn.small { min-height: 44px; }
     /* 标题固定三个大小：一般 / 长 / 特长 */
     #hero h1.t-1, #pw h1.t-1 { font-size: 42px; } #hero h1.t-2, #pw h1.t-2 { font-size: 34px; line-height: 1.12; } #hero h1.t-3, #pw h1.t-3 { font-size: 27px; line-height: 1.2; }
@@ -234,16 +227,13 @@
     .tile .overlay { display: none; }
     #lb .stage { padding: 0; }
     #lb .nav { display: none; }
-    #selbar { gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
-    #selbar .btn { padding: 8px 14px; }
-    #revbar { gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
     #lb #lbRev span { display: none; }
     #lb #lbRev { padding: 0; width: 44px; }
   }
   /* 没有鼠标的设备（平板）没有「移上去」，按钮要一直看得到 */
   @media (hover: none) { .tile .acts { opacity: 1; } .tile .acts .dl { display: none !important; } nav .tab, .btn.small { min-height: 44px; } }
   /* 横着拿 iPhone 时避开刘海 */
-  nav .bar, main, #lb .top, #lb .bottom, #selbar, #revbar { padding-left: max(var(--px, 16px), env(safe-area-inset-left)); padding-right: max(var(--px, 16px), env(safe-area-inset-right)); }
+  nav .bar, main, #lb .top, #lb .bottom { padding-left: max(var(--px, 16px), env(safe-area-inset-left)); padding-right: max(var(--px, 16px), env(safe-area-inset-right)); }
   nav .bar, main { --px: 24px; } @media (max-width: 760px) { nav .bar { --px: 16px; } main { --px: 6px; } }
 </style>
 </head>
@@ -278,7 +268,9 @@
       <div class="brand" id="brand"></div>
       <div class="tabs" id="tabs"></div>
       <div class="actions">
-        <button class="btn small" id="dlBtn"><svg class="icon"><use href="#i-download"/></svg><span>下载</span></button>
+        <button class="act" id="toolBtn" aria-label="筛选和比较" title="筛选和比较"><svg class="icon"><use href="#i-tune"/></svg></button>
+        <button class="act" id="favBtn"><svg class="icon heart"><use href="#i-heart"/></svg><b id="favN"></b></button>
+        <button class="act" id="dlBtn" aria-label="下载" title="下载"><svg class="icon"><use href="#i-download"/></svg></button>
       </div>
     </div>
   </nav>
@@ -293,9 +285,7 @@
   </main>
 
   <div id="selbar" class="hidden">
-    <span class="ring hidden" id="selRing"><i></i></span>
-    <span class="count"><span id="selWord">已选</span><b id="selCount">0</b><span id="selLimit"></span></span>
-    <button class="btn small" id="viewSel">查看已选</button>
+    <button class="count" id="viewSel"><span>已选</span><b id="selCount">0</b><span id="selLimit"></span></button>
     <button class="btn small solid" id="submitSel">提交选片</button>
   </div>
   <button id="topBtn" class="hidden" aria-label="回到顶部"></button>
@@ -310,6 +300,7 @@
     <span class="name" id="lbName"></span>
     <div class="tools">
       <button class="iconbtn" id="lbRev" aria-label="需要微调" title="这张需要微调 (F)"><svg class="icon"><use href="#i-pen"/></svg><span>需要微调</span></button>
+      <button class="iconbtn" id="lbMore" aria-label="备选、排除和比较" title="备选、排除和比较"><svg class="icon"><use href="#i-tune"/></svg></button>
       <button class="iconbtn" id="lbCmp" aria-label="并排比较" title="和后面的照片并排比较 (C)"><svg class="icon"><use href="#i-cols"/></svg></button>
       <button class="iconbtn" id="lbHeart" aria-label="选这张" title="选这张 (F)"><svg class="icon heart"><use href="#i-heart"/></svg></button>
       <a class="iconbtn" id="lbDl" title="下载原图"><svg class="icon"><use href="#i-download"/></svg></a>
@@ -323,12 +314,11 @@
     <button class="nav next" id="lbNext" aria-label="下一张"><svg class="icon"><use href="#i-right"/></svg></button>
   </div>
   <div class="bottom">
-    <div class="counter" id="lbCounter"></div>
     <div class="sug" id="lbSug"></div>
     <div class="marks hidden" id="lbMarks"></div>
     <div id="lbChat"></div>
     <div id="lbAct"></div>
-    <textarea id="lbNote" rows="3" aria-label="备注" class="hidden" placeholder="给摄影师的精修备注（可选），例如：帮我修一下手臂、换个天空……"></textarea>
+    <textarea id="lbNote" rows="1" aria-label="备注" class="hidden" placeholder="想怎么修？写给摄影师（可选）"></textarea>
     <div id="lbState" role="status"></div>
   </div>
 </div>
@@ -344,6 +334,7 @@
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></symbol>
   <symbol id="i-cols" viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
@@ -354,7 +345,7 @@
 <script>
 const gid = location.pathname.split('/').pop();
 const $ = (id) => document.getElementById(id);
-let G, photos = [], folders = [], favs = new Map(), revs = new Map(), sugs = new Map(), marks = new Map(), msgs = new Map(), round = 0, tab = null, filter = 'all', view = [], cur = -1;
+let G, photos = [], folders = [], favs = new Map(), revs = new Map(), sugs = new Map(), marks = new Map(), msgs = new Map(), round = 0, tools = null, tab = null, filter = 'all', view = [], cur = -1;
 // 图片网址带版本号：摄影师替换同名照片后，浏览器会拿到新图
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches; // 系统设了减少动态效果：相册里的动图先不动，点开才动
 const big = (p) => img(p, p.kind === 'gif' ? 'anim' : 'web');
@@ -423,6 +414,8 @@ function fmtDate(d) {
 async function load() {
   try {
     const data = await api('GET', '/api/g/' + gid);
+    // 筛选、备选、排除、比较平常收起来；已经用过的客户照旧打开
+    tools ??= data.marks.length > 0 && !G.submitted_at;
     G = data.gallery; setLang(G.lang); setLook(G.look); photos = data.photos; folders = data.folders || [];
     favs = new Map((G.role === 'guest' ? data.suggestions : data.favorites).map((f) => [f.photo_id, f.note]));
     sugs = new Map();
@@ -514,6 +507,11 @@ function renderGuide() {
   if (show) $('guide').innerHTML = `<summary>${L('使用说明')}</summary><ul>${out.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${G.brand.usage ? `<p>${esc(G.brand.usage)}</p>` : ''}`;
 }
 
+// 右上角的 ♡：再点一次回到全部照片
+$('favBtn').onclick = () => goTab(tab === 'favorites' ? 'original' : 'favorites');
+$('toolBtn').onclick = () => { setTools(!tools); if (tools) $('filters').scrollIntoView({ block: 'center' }); };
+// 正在看大图时先不重排，关掉大图才更新，免得照片跳走
+function setTools(on) { tools = on; if (cur >= 0) updateLb(); else renderGrid(); }
 // 标签：tab = 'retouched' | 'favorites' | 'original'（全部照片）| 'f:<文件夹id>' | 'f:none'（其他）
 function viewFor(t) {
   if (t === 'favorites') return byset('original').filter((p) => favs.has(p.id));
@@ -523,21 +521,21 @@ function viewFor(t) {
   return byset(t);
 }
 function renderTabs() {
-  // 左组：精修 + 我的选片；右组：全部照片 + 各文件夹
-  const groupA = [], groupB = [];
-  if (byset('retouched').length) groupA.push(['retouched', L('精修'), byset('retouched').length]);
-  if (byset('original').length && proofOn()) groupA.push(['favorites', L(isGuest() ? '♥ 我推荐的' : '♥ 我的选片'), favs.size]);
-  if (sugs.size) groupA.push(['suggested', L('亲友推荐'), sugs.size]);
-  if (byset('video').length) groupA.push(['video', L('影片'), byset('video').length]);
-  if (byset('original').length || !groupA.length) groupB.push(['original', L('全部照片'), byset('original').length]);
-  for (const f of folders) {
-    const n = viewFor('f:' + f.id).length;
-    if (n) groupB.push(['f:' + f.id, esc(f.name), n]);
-  }
+  const list = [];
+  if (byset('retouched').length) list.push(['retouched', L('精修')]);
+  if (byset('original').length || !(list.length || byset('video').length)) list.push(['original', L('全部照片')]);
+  for (const f of folders) if (viewFor('f:' + f.id).length) list.push(['f:' + f.id, esc(f.name)]);
   const other = viewFor('f:none').length;
-  if (folders.length && other && other < byset('original').length) groupB.push(['f:none', L('其他'), other]);
-  const btn = ([k, label, n]) => `<button class="tab ${k === tab ? 'active' : ''}" data-k="${k}">${label}<span class="n">${n}</span></button>`;
-  $('tabs').innerHTML = groupA.map(btn).join('') + (groupA.length && groupB.length ? '<span class="tab-sep"></span>' : '') + groupB.map(btn).join('');
+  if (folders.length && other && other < byset('original').length) list.push(['f:none', L('其他')]);
+  if (byset('video').length) list.push(['video', L('影片')]);
+  if (sugs.size) list.push(['suggested', L('亲友推荐')]);
+  // 只有一组照片时不用标签
+  $('tabs').innerHTML = list.length === 1 && list[0][0] === tab ? '' : list.map(([k, label]) => `<button class="tab ${k === tab ? 'active' : ''}" data-k="${k}">${label}</button>`).join('');
+  // 我的选片：右上角的 ♡
+  const fav = $('favBtn'), name = L(isGuest() ? '我推荐的' : '我的选片');
+  fav.classList.toggle('hidden', !byset('original').length || !proofOn());
+  fav.classList.toggle('on', tab === 'favorites'); fav.classList.toggle('heart-on', favs.size > 0);
+  fav.title = name; fav.setAttribute('aria-label', `${name} ${favs.size}`); $('favN').textContent = favs.size || '';
   $('tabs').querySelectorAll('.tab').forEach((b) => b.onclick = () => { const past = scrollY > topY(); tab = b.dataset.k; filter = 'all'; refresh(); if (past) scrollTo(0, topY()); });
   // 只滑动标签列本身；选中的停在中间，两边都看得到还有别的
   const on = $('tabs').querySelector('.tab.active'), box = $('tabs');
@@ -556,16 +554,16 @@ function renderNotice() {
   const proofing = proofOn() && byset('original').length && !['retouched', 'video'].includes(tab);
   if (tab === 'retouched' && proofOn() && !isGuest()) {
     const pend = revPending().length, wait = revWait().length;
-    const head = G.delivered_at ? L('<strong>成片已交付 ✨</strong> 点右上角「下载」可以一次拿到全部。') + '<br>' : '';
+    const head = G.delivered_at ? L('<strong>成片已交付</strong>，点右上角的下载可以一次拿到全部。') + '<br>' : '';
     if (wait) { n.classList.add('done'); n.innerHTML = L('<strong>{n} 张微调已更新，等你确认。</strong>点开照片看看，满意就点「满意」，还想改可以继续说明。', { n: wait }) + (revLocked() && pend ? '<br>' + L('另外 {n} 张摄影师还在处理。', { n: pend }) : ''); }
     else if (revLocked() && pend) { n.classList.add('done'); n.innerHTML = L('✓ 已提交 <strong>{n}</strong> 张微调，等待摄影师处理。', { n: pend }); }
     else if (revs.size && !pend) n.innerHTML = head + L('微调都确认好了，谢谢你 ♡');
-    else n.innerHTML = head + L('哪张还想再调整，点照片上的 ✎「需要微调」并写下想改的地方，最后点底部「提交微调」。');
+    else n.innerHTML = head + L('想再调整的，点照片上的 ✎ 写下来。');
     return;
   }
   if (!proofing) { n.innerHTML = ''; return; }
   if (isGuest()) {
-    n.innerHTML = G.submitted_at ? L('主客户已经提交选片，谢谢你的推荐 ♡') : !G.can.select ? '' : L('点击照片上的 ♡ 推荐你喜欢的照片，打开大图可以留言。<br>主客户会看到你的推荐，最后由对方决定选哪些。');
+    n.innerHTML = G.submitted_at ? L('主客户已经提交选片，谢谢你的推荐 ♡') : !G.can.select ? '' : L('点 ♡ 推荐你喜欢的照片，点开可以留言。');
     return;
   }
   if (tab === 'suggested' && !G.submitted_at) { n.innerHTML = L('这些是亲友推荐的照片，还没有算进你的选片。<br>喜欢的话点 ♡ 采纳，才会加入「我的选片」。'); return; }
@@ -578,8 +576,7 @@ function renderNotice() {
     if ($('askChange')) $('askChange').onclick = askChange;
   } else {
     n.innerHTML = (round ? L('<strong>选片已解锁，可以修改了。</strong>改好后记得再提交一次。') + '<br>' : '')
-      + (G.select_limit ? L('点击照片上的 ♡ 挑选要精修的照片（共可选 <strong>{n}</strong> 张），', { n: G.select_limit }) : L('点击照片上的 ♡ 挑选要精修的照片，'))
-      + '<br>' + L('打开大图后可以给摄影师留下修图备注；还在犹豫的先标「备选」。选好后点击底部「提交选片」。');
+      + (tab === 'favorites' ? '' : G.select_limit ? L('点 ♡ 选出要精修的照片，最多 {n} 张。点开可以写备注。', { n: G.select_limit }) : L('点 ♡ 选出要精修的照片。点开可以写备注。'));
   }
 }
 
@@ -596,7 +593,8 @@ const FILTERS = [
 const filterOn = () => proofOn() && !isGuest() && !['retouched', 'suggested', 'video'].includes(tab) && G.can.select;
 let picking = null; // 正在挑要比较的照片
 function renderFilters() {
-  const box = $('filters'), all = viewFor(tab), show = filterOn() && all.length > 0;
+  const box = $('filters'), all = viewFor(tab), can = filterOn() && all.length > 0, show = can && tools;
+  $('toolBtn').classList.toggle('hidden', !can); $('toolBtn').classList.toggle('on', show); $('toolBtn').setAttribute('aria-pressed', show);
   box.classList.toggle('hidden', !show);
   if (!show) { filter = 'all'; picking = null; return all; }
   const list = tab === 'favorites' ? FILTERS.filter(([k]) => ['all', 'noted', 'bare'].includes(k)) : FILTERS;
@@ -604,7 +602,7 @@ function renderFilters() {
   const out = all.filter(FILTERS.find(([k]) => k === filter)[2]), left = box.scrollLeft;
   box.innerHTML = picking
     ? `<button data-go ${picking.length < 2 ? 'disabled' : ''} class="on">${L('比较这 {n} 张', { n: picking.length })}</button><button data-stop>${L('取消')}</button><span class="res">${L('点 2 到 4 张照片')}</span>`
-    : list.map(([k, t, f]) => `<button data-f="${k}" class="${k === filter ? 'on' : ''}" aria-pressed="${k === filter}">${L(t)} ${all.filter(f).length}</button>`).join('') + (out.length > 1 ? `<button data-pick>${L('并排比较')}</button>` : '') + `<span class="res">${L('显示 {n} 张', { n: out.length })}</span>`;
+    : list.filter(([k, , f]) => k === 'all' || k === filter || all.some(f)).map(([k, t, f]) => `<button data-f="${k}" class="${k === filter ? 'on' : ''}" aria-pressed="${k === filter}">${L(t)} ${all.filter(f).length}</button>`).join('') + (out.length > 1 ? `<button data-pick>${L('并排比较')}</button>` : '');
   box.scrollLeft = left; fades(box);
   box.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { filter = b.dataset.f; renderGrid(); });
   if (box.querySelector('[data-pick]')) box.querySelector('[data-pick]').onclick = () => { picking = []; renderGrid(); };
@@ -697,19 +695,10 @@ function renderSelbar() {
   const revShow = tab === 'retouched' && proofOn() && !revLocked() && revPending().length > 0;
   $('revbar').classList.toggle('hidden', !revShow);
   $('revCount').textContent = revPending().length;
-  const show = !revShow && !['retouched', 'video'].includes(tab) && G.can.select && byset('original').length > 0 && !G.submitted_at;
-  $('selbar').classList.toggle('hidden', !show);
+  // 选了第一张才出现；亲友不用提交
+  $('selbar').classList.toggle('hidden', revShow || isGuest() || !favs.size || ['retouched', 'video'].includes(tab) || !G.can.select || !!G.submitted_at);
   $('selCount').textContent = favs.size;
-  $('selWord').textContent = L(isGuest() ? '已推荐' : '已选');
-  $('viewSel').textContent = L(isGuest() ? '查看我推荐的' : '查看已选');
-  $('submitSel').classList.toggle('hidden', isGuest());
-  $('selLimit').textContent = G.select_limit && !isGuest() ? L(' / {n} 张', { n: G.select_limit }) : L(' 张');
-  $('submitSel').disabled = favs.size === 0;
-  // 进度环：离上限还差几张
-  const ring = G.select_limit && !isGuest(), left = G.select_limit - favs.size;
-  $('selRing').classList.toggle('hidden', !ring);
-  const tip = left > 0 ? L('还可以选 {n} 张', { n: left }) : L('已选满');
-  if (ring) { $('selRing').style.setProperty('--p', Math.min(100, favs.size / G.select_limit * 100)); $('selRing').firstElementChild.textContent = left > 0 ? left : '✓'; $('selRing').setAttribute('aria-label', tip); $('selRing').title = tip; }
+  $('selLimit').textContent = G.select_limit ? L(' / {n} 张', { n: G.select_limit }) : L(' 张');
 }
 // ---------- 弹窗 ----------
 function ask(title, html) { $('askTitle').textContent = L(title); $('askBody').innerHTML = html; if (!$('askDlg').open) $('askDlg').showModal(); }
@@ -739,7 +728,7 @@ $('submitSel').onclick = async () => {
     <p class="meta" style="margin:0 0 14px">${L('提交后不能直接修改。想改的话可以申请，由摄影师解锁。')}</p>
     <button class="btn solid" id="askGo">${L(left > 0 ? '就提交这 {n} 张' : '提交这 {n} 张', { n })}</button><button class="btn ghost" id="askBack" style="margin-top:8px">${L(left > 0 ? '继续选' : '再看看')}</button>`);
   $('askBack').onclick = () => $('askDlg').close();
-  $('askGo').onclick = (e) => send(e.target, async () => { await api('POST', `/api/g/${gid}/submit`, { count: n }); toast('已提交，等待摄影师处理'); await load(); scrollTo(0, topY()); });
+  $('askGo').onclick = (e) => send(e.target, async () => { await api('POST', `/api/g/${gid}/submit`, { count: n }); tools = false; toast('已提交，等待摄影师处理'); await load(); scrollTo(0, topY()); });
 };
 function askChange() {
   ask('申请修改选片', `<label for="askText">${L('想改什么？（可选）')}</label><textarea id="askText" maxlength="1000" placeholder="${L('例如：想把第 3 张换成另一张')}"></textarea><button class="btn solid" id="askGo">${L('送出申请')}</button>`);
@@ -845,7 +834,7 @@ function marked(p) {
   if (cur >= 0) updateLb();
   if (cmp) renderCmp();
 }
-const markBtns = (p) => [['yes', '确定'], ['maybe', '备选'], ['no', '排除']].map(([k, t]) => `<button data-m="${k}" class="${markOf(p) === k ? 'on' : ''}" aria-pressed="${markOf(p) === k}">${k === 'yes' ? '♡ ' : ''}${L(t)}</button>`).join('');
+const markBtns = (p, all = true) => [['yes', '确定'], ['maybe', '备选'], ['no', '排除']].slice(all ? 0 : 1).map(([k, t]) => `<button data-m="${k}" class="${markOf(p) === k ? 'on' : ''}" aria-pressed="${markOf(p) === k}">${k === 'yes' ? '♡ ' : ''}${L(t)}</button>`).join('');
 const bindMarks = (box, p) => box.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => setMark(p, markOf(p) === b.dataset.m ? null : b.dataset.m));
 
 // ---------- 并排比较 ----------
@@ -869,6 +858,7 @@ function renderCmp() {
 const cmpGo = (d) => { if (!cmp || cmp.fixed) return; const at = Math.max(0, cmp.at + d * cmp.n); if (at < cmp.list.length) { cmp.at = at; renderCmp(); } };
 $('cmpPrev').onclick = () => cmpGo(-1); $('cmpNext').onclick = () => cmpGo(1); $('cmpClose').onclick = closeCmp;
 $('cmpN').onclick = () => { cmp.n = cmp.n === 2 ? 4 : 2; renderCmp(); };
+$('lbMore').onclick = () => setTools(!tools);
 $('lbCmp').onclick = async () => { if (!await saveNote()) return toast('备注还没保存成功，请稍后再试'); openCmp(view, Math.min(cur, Math.max(0, view.length - 2)), 2); };
 
 async function toggleRev(p) {
@@ -910,7 +900,7 @@ async function closeLb() {
   const last = view[cur];
   saveNote();
   stopFilm(); cur = -1; $('lb').classList.add('hidden'); document.body.style.overflow = '';
-  if (tab === 'favorites' || filter !== 'all') renderGrid();
+  if (tab === 'favorites' || filter !== 'all' || tools === $('filters').classList.contains('hidden')) renderGrid();
   // 回到刚才看的那一张
   const t = last && $('grid').querySelector(`.tile[data-i="${view.indexOf(last)}"]`), box = t?.getBoundingClientRect();
   if (box && (box.bottom < 80 || box.top > innerHeight - 100)) t.scrollIntoView({ block: 'center' });
@@ -925,8 +915,7 @@ function updateLb() {
   // 停留超过 1 秒才算看过这张（快速翻页不计）
   clearTimeout(updateLb._t);
   updateLb._t = setTimeout(() => { if (view[cur] === p) fetch(`/api/g/${gid}/view/${p.id}`, { method: 'POST' }).catch(() => {}); }, 1000);
-  $('lbName').textContent = p.filename;
-  $('lbCounter').textContent = `${cur + 1} / ${view.length}`;
+  $('lbName').textContent = `${cur + 1} / ${view.length} · ${p.filename}`;
   const canHeart = canPick(p);
   $('lbHeart').classList.toggle('hidden', !canHeart);
   const rv = canRev(p) ? revs.get(p.id) : null, revOn = !!rv && !rv.done_at;
@@ -935,9 +924,11 @@ function updateLb() {
   $('lbHeart').classList.toggle('heart-on', favs.has(p.id)); $('lbHeart').setAttribute('aria-pressed', favs.has(p.id)); $('lbRev').setAttribute('aria-pressed', revOn);
   $('lbDl').classList.toggle('hidden', !canDl(p));
   $('lbDl').href = `/i/${gid}/${p.id}/full`; $('lbDl').title = dlTitle(p); $('lbDl').setAttribute('aria-label', dlTitle(p)); $('lbDl').setAttribute('download', '');
-  $('lbCmp').classList.toggle('hidden', !canMark(p) || view.length < 2);
-  $('lbMarks').classList.toggle('hidden', !canMark(p));
-  $('lbMarks').innerHTML = canMark(p) ? markBtns(p) : ''; bindMarks($('lbMarks'), p);
+  const more = canMark(p) && tools;
+  $('lbMore').classList.toggle('hidden', !canMark(p)); $('lbMore').setAttribute('aria-pressed', more);
+  $('lbCmp').classList.toggle('hidden', !more || view.length < 2);
+  $('lbMarks').classList.toggle('hidden', !more);
+  $('lbMarks').innerHTML = more ? markBtns(p, false) : ''; bindMarks($('lbMarks'), p);
   const note = $('lbNote'), rev = canRev(p), kind = rev ? 'rev' : 'fav';
   const saved = noteOf(kind, p.id), open = canWrite(kind, p.id);
   note.classList.toggle('hidden', !open);
@@ -948,7 +939,7 @@ function updateLb() {
     state(draft != null && draft !== saved ? '上次有一段没保存成功的内容，已经帮你留着' : '');
     if (draft != null && draft !== saved) setTimeout(saveNote, 50);
   }
-  note.placeholder = L(rev ? '想怎么微调？例如：脸再亮一点、手臂修细一点、背景的路人修掉……' : isGuest() ? '想说的话（可选），例如：这张笑得最自然' : '给摄影师的精修备注（可选），例如：帮我修一下手臂、换个天空……');
+  note.placeholder = L(rev ? '想怎么调？例如：脸再亮一点' : isGuest() ? '想说的话（可选），例如：这张笑得最自然' : '想怎么修？写给摄影师（可选）');
   note.dataset.kind = kind; note.dataset.pid = p.id;
   renderChat(p);
   $('lbSug').textContent = (sugs.get(p.id) || []).map((x) => L('{name}推荐', { name: x.name }) + (x.note ? (en ? ': ' : '：') + x.note : '')).join('　');
