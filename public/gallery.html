@@ -195,6 +195,7 @@
   dialog .facts { margin: 0 0 14px; padding: 0; list-style: none; } dialog .facts li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   dialog .hot { background: #fdf3e6; color: #8a5a14; padding: 12px 14px; margin: 0 0 14px; }
   /* 影片 */
+  .grid-films { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 12px; } .grid-films .tile { max-width: 100%; }
   .tile .play { position: absolute; inset: 0; margin: auto; width: 60px; height: 60px; border-radius: 50%; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.7); pointer-events: none; }
   .tile .play::after { content: ''; position: absolute; left: 24px; top: 19px; border: solid transparent; border-width: 10px 0 10px 16px; border-left-color: #fff; }
   .tile .dur { position: absolute; right: 8px; bottom: 8px; font-size: 12px; padding: 2px 8px; background: rgba(0,0,0,.6); color: #fff; pointer-events: none; }
@@ -616,25 +617,26 @@ function renderGrid() {
   view = renderFilters();
   // 排列：justified 等高行 / masonry 瀑布流 / square 方格
   // 照片大小：small 小（与最初版本一样）/ regular 标准 / large 大
-  const films = tab === 'video', style = films ? 'masonry' : G.grid_style || 'justified', size = G.thumb_size || 'regular', mobile = innerWidth < 760;
+  const films = tab === 'video', style = films ? 'films' : G.grid_style || 'justified', size = G.thumb_size || 'regular', mobile = innerWidth < 760;
   const grid = $('grid');
   const W = grid.clientWidth || innerWidth;
   const target = { small: 280, regular: 380, large: 520 }[size]; // 电脑上每列的目标宽度
-  // 影片放大一点
-  const cols = films ? (mobile ? 1 : view.filter((p) => p.height > p.width).length > view.length / 2 ? 3 : 2) : mobile
+  const cols = mobile
     ? (style === 'square' ? { small: 4, regular: 3, large: 2 } : { small: 3, regular: 2, large: 1 })[size]
     : Math.max(2, Math.round(W / target));
-  const H = (mobile ? { small: 150, regular: 190, large: 240 } : { small: 280, regular: 360, large: 460 })[size];
+  // 影片居中：只有一部就放大到看得完整，多部时横式的一排两部
+  const FH = mobile || view.length === 1 ? innerHeight * 0.72 : (W - 24) / 2 / (16 / 9);
+  const H = films ? FH : (mobile ? { small: 150, regular: 190, large: 240 } : { small: 280, regular: 360, large: 460 })[size];
   grid.className = G.grid_spacing === 'large' ? 'gap-large' : '';
   const tile = (p, i) => {
     const r = (p.width / p.height) || 1.5, on = favs.has(p.id);
     const canHeart = canPick(p);
     const rv = canRev(p) ? revs.get(p.id) : null, revOn = !!rv && !rv.done_at, pn = picking ? picking.indexOf(p.id) : -1;
-    const box = style === 'justified' ? `style="width:${r * H}px;flex-grow:${r}"` : '';
+    const box = style === 'justified' ? `style="width:${r * H}px;flex-grow:${r}"` : films ? `style="width:${Math.floor(r * H)}px"` : '';
     const pad = style === 'square' ? 100 : 100 / r;
     // 小图 800px、大图 2400px（长边），让浏览器按显示尺寸挑选，视网膜屏也清晰
     const tw = r >= 1 ? 800 : Math.round(800 * r), ww = r >= 1 ? 2400 : Math.round(2400 * r);
-    const shown = style === 'justified' ? `${Math.round(r * H)}px` : `${Math.ceil(100 / cols)}vw`;
+    const shown = style === 'justified' || films ? `${Math.round(r * H)}px` : `${Math.ceil(100 / cols)}vw`;
     return `<div class="tile ${on ? 'heart-on' : ''} ${revOn ? 'rev-on' : ''} ${markOf(p) === 'no' && filter !== 'no' ? 'out' : ''}" data-i="${i}" ${box}>
       <i style="display:block;padding-bottom:${pad}%"></i>
       <img loading="lazy" ${p.kind === 'gif' && !still ? `src="${img(p, 'anim')}"` : `src="${img(p, 'thumb')}" srcset="${img(p, 'thumb')} ${tw}w, ${img(p, 'web')} ${ww}w" sizes="${shown}"`} alt="${esc(p.filename)}">
