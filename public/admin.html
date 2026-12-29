@@ -81,6 +81,14 @@
   th { color: var(--muted); font-weight: 500; font-size: 12px; }
   td img { width: 64px; height: 48px; object-fit: cover; display: block; }
   textarea.list { width: 100%; height: 90px; padding: 10px; border: 1px solid var(--line); background: var(--bg); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  /* 相册页：分享一行、五页的标签 */
+  .gtodo { padding: 4px 20px; margin-bottom: 12px; } .gtodo .todo:first-child { border-top: 0; } .gtodo .badge { margin-right: 10px; } #revPanel { scroll-margin-top: 64px; }
+  .sharebar { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 10px 20px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; }
+  .gtabs { position: sticky; top: 0; z-index: 6; display: flex; gap: 28px; overflow-x: auto; scrollbar-width: none; background: var(--bg); border-bottom: 1px solid var(--line); margin: 12px 0 20px; }
+  .gtabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 14px 0 12px; font-size: 15px; color: var(--muted); white-space: nowrap; }
+  .gtabs button[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
+  .gtabs button span { font-size: 12px; } .gtabs .badge { font-style: normal; margin: 0 0 0 6px; }
+  @media (max-width: 700px) { .gtabs { gap: 18px; } .gtabs button { font-size: 14px; } .sharebar { padding: 14px 20px 8px; } #barCopy { flex: 1 0 100%; } #barMore { margin-left: auto; margin-right: -12px; } }
   .tabs2 { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
   .tabs2 button { background: none; border: 0; padding: 10px 0; color: var(--muted); border-bottom: 2px solid transparent; font-size: 14px; }
   .tabs2 button.active { color: var(--ink); border-bottom-color: var(--ink); }
@@ -355,6 +363,7 @@ function route() {
   const [id, part, pid] = location.hash.slice(1).split('/');
   if (!id) return renderList();
   if (id === 'platform') return renderPlatform();
+  gPage = PAGES[part] ? part : PAGE_OF[part] || 'photos';
   favFilter = part === 'note' ? 'new' : 'all'; revFilter = part === 'tweak' ? 'todo' : 'all';
   if (part === 'unlinked') setTab = 'retouched';
   renderGallery(id, part).then(() => { if (part === 'photo' && D?.photos.some((p) => p.id === +pid)) openPhoto(+pid); });
@@ -561,8 +570,25 @@ async function renderPlatform() {
 const drafts = new Map();
 const leaving = (e) => { if (drafts.size) { e.preventDefault(); e.returnValue = ''; } };
 let D, setTab = 'original', favFilter = 'all', revFilter = 'all';
-const ANCHOR = { pick: 'favPanel', note: 'favPanel', tweak: 'revPanel', unlinked: 'filePanel', share: 'sharePanel' };
+// 相册页分成五页。内容一次全部产生，换页只是切换显示：正在上传的进度、没保存的内容都不会丢
+const PAGES = { photos: '照片', picks: '选片与精修', share: '分享', setup: '设计与设置', stats: '数据' };
+const PAGE_OF = { pick: 'picks', note: 'picks', tweak: 'picks' };
+let gPage = 'photos';
+function showPage(to) {
+  gPage = to;
+  document.querySelectorAll('[data-page]').forEach((x) => x.classList.toggle('hidden', x.dataset.page !== to));
+  $('gtabs').querySelectorAll('button').forEach((b) => { if (b.dataset.to === to) { b.setAttribute('aria-current', 'page'); $('gtabs').scrollLeft = b.offsetLeft - 60; } else b.removeAttribute('aria-current'); });
+  // 数据页打开时才去拿
+  if (to === 'stats' && !$('galStats').firstChild) renderStats($('galStats'), D.gallery.id);
+}
+// 换页会记在网址里，重新整理还在同一页；不留浏览记录，按返回直接回到全部相册
+function goPage(to) {
+  history.replaceState(null, '', `#${D.gallery.id}${to === 'photos' ? '' : '/' + to}`);
+  const y = $('gtop').getBoundingClientRect().top;
+  showPage(to); if (y < 0) $('gtop').scrollIntoView();
+}
 async function renderGallery(id, part) {
+  const again = D?.gallery.id === id && !!$('gtabs');
   try { D = await api('GET', '/api/admin/galleries/' + id); }
   catch (e) { toast(e.message); location.hash = ''; return; }
   if (location.hash.slice(1).split('/')[0] !== id) return;
@@ -570,7 +596,7 @@ async function renderGallery(id, part) {
   if (part === 'note' && !D.messages.some((m) => fresh(m) && m.kind === 'selection')) { part = 'tweak'; revFilter = 'new'; }
   const favIds = new Set(D.favorites.map((f) => f.photo_id));
   const cnt = (s) => D.photos.filter((p) => p.set_name === s).length;
-  const totalSize = D.photos.reduce((a, p) => a + (p.size || 0), 0);
+  const totalSize = D.photos.reduce((a, p) => a + (p.size || 0), 0), y = again ? scrollY : 0;
 
   $('view').innerHTML = `
     <div class="row between" style="margin-bottom:24px">
@@ -579,53 +605,13 @@ async function renderGallery(id, part) {
       <a class="btn" href="/g/${g.id}" target="_blank">预览客户页面 ↗</a>
     </div>
 
-    ${g.todos.length ? `<div class="panel"><h3 style="margin-bottom:10px">待处理</h3>${g.todos.map((t) => `<button class="todo" data-part="${PART[t.type]}"><span>${esc(T(t.text))}</span><span class="muted">去处理 →</span></button>`).join('')}</div>` : ''}
+    ${g.todos.length ? `<div class="panel gtodo">${g.todos.map((t) => `<button class="todo" data-part="${PART[t.type]}"><span><span class="badge warn">待处理</span>${esc(T(t.text))}</span><span class="muted">去处理 →</span></button>`).join('')}</div>` : ''}
 
-    <div class="panel" id="sharePanel">
-      <h3>分享给客户</h3>
-      <div id="shareBox"></div>
-    </div>
+    <div class="sharebar" id="shareBar"></div>
+    <div id="gtop"></div>
+    <nav class="gtabs" id="gtabs">${Object.entries(PAGES).map(([k, t]) => `<button data-to="${k}">${t}${{ photos: ` <span>${D.photos.length - cnt('video')}</span>`, picks: favIds.size ? ` <span>${favIds.size}</span>` : '', setup: '<i class="badge warn hidden" id="tabDirty">未保存</i>' }[k] || ''}</button>`).join('')}</nav>
 
-    <div class="panel" id="galStats"></div>
-
-    <div class="panel">
-      <div class="row between" style="margin-bottom:14px"><h3 style="margin:0">相册设计</h3><a class="muted" href="/g/${g.id}" target="_blank">在新窗口预览效果 ↗</a></div>
-      <div class="design">
-        <div>
-          <div class="dlabel">封面照片 <span class="muted">· 点击图片设置焦点（裁切时保留的位置）</span></div>
-          <div class="focus-wrap">
-            <div class="focus wide" id="focusWide"><span class="dot"></span><em>电脑</em></div>
-            <div class="focus tall" id="focusTall"><span class="dot"></span><em>手机</em></div>
-          </div>
-          <button class="btn small" id="pickCover" style="margin-top:12px">更换封面照片</button>
-        </div>
-        <div>
-          <div class="dlabel">封面样式</div>
-          <div class="opts" data-field="cover_style">${DESIGN_OPTS.cover_style.map(optCard).join('')}</div>
-          <div class="dlabel">照片排列</div>
-          <div class="opts" data-field="grid_style">${DESIGN_OPTS.grid_style.map(optCard).join('')}</div>
-          <div class="row" style="gap:28px">
-            <div><div class="dlabel">照片大小</div><div class="seg" data-field="thumb_size"><button data-v="small">小</button><button data-v="regular">标准</button><button data-v="large">大</button></div></div>
-            <div><div class="dlabel">照片间距</div><div class="seg" data-field="grid_spacing"><button data-v="regular">标准</button><button data-v="large">宽松</button></div></div>
-          </div>
-          <div class="row" style="gap:28px">
-            <div><div class="dlabel" style="margin-top:22px">主题</div><div class="seg" data-field="theme"><button data-v="auto">跟随品牌</button><button data-v="classic">经典</button><button data-v="modern">现代</button><button data-v="editorial">杂志</button></div></div>
-            <div><div class="dlabel" style="margin-top:22px">客户页面语言</div><div class="seg" data-field="lang"><button data-v="zh">中文</button><button data-v="en">English</button></div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="panel" id="favPanel">
-      <h3>客户选片 <span class="badge ${{ submitted: 'warn', locked: 'ok' }[g.selection_state] || ''}">${SEL[g.selection_state]}${g.submitted_at ? ' · ' + local(g.submitted_at) : ''}</span>${g.offer_retouch ? `<span class="badge ${g.delivered_at ? 'ok' : ''}">精修 ${RET[g.retouch_state]}</span>` : ''}</h3>
-      <div id="favBox"></div>
-    </div>
-
-    ${g.offer_retouch && (D.revisions.length || D.photos.some((p) => p.set_name === 'retouched')) ? `<div class="panel" id="revPanel">
-      <h3>精修微调 ${revBadge(g)}</h3>
-      <div id="revBox"></div>
-    </div>` : ''}
-
+    <section data-page="photos">
     <div class="panel" id="filePanel">
       <div class="tabs2">
         <button data-s="original" class="${setTab === 'original' ? 'active' : ''}">原片（调色后） ${cnt('original')}</button>
@@ -662,6 +648,63 @@ async function renderGallery(id, part) {
         <button class="btn small danger" id="delGo">删除…</button>
       </div>
     </div>
+    </section>
+
+    <section data-page="picks">
+    <div class="panel" id="favPanel">
+      <h3>客户选片 <span class="badge ${{ submitted: 'warn', locked: 'ok' }[g.selection_state] || ''}">${SEL[g.selection_state]}${g.submitted_at ? ' · ' + local(g.submitted_at) : ''}</span>${g.offer_retouch ? `<span class="badge ${g.delivered_at ? 'ok' : ''}">精修 ${RET[g.retouch_state]}</span>` : ''}</h3>
+      <div id="favBox"></div>
+    </div>
+
+    ${g.offer_retouch && (D.revisions.length || D.photos.some((p) => p.set_name === 'retouched')) ? `<div class="panel" id="revPanel">
+      <h3>精修微调 ${revBadge(g)}</h3>
+      <div id="revBox"></div>
+    </div>` : ''}
+    </section>
+
+    <section data-page="share">
+    <div class="panel" id="sharePanel">
+      <h3>分享给客户</h3>
+      <div id="shareBox"></div>
+    </div>
+
+    <div class="panel">
+      <h3>主客户可以做什么</h3>
+      <div class="row" style="gap:14px 22px;font-size:14px">
+        ${[['allow_view', '打开相册看照片'], ['allow_select', '选片'], ['allow_download_retouched', '下载精修成片'], ['allow_download_original', '下载原片'], ['allow_download_video', '下载影片']].map(([k, t]) => `<label><input type="checkbox" data-flag="${k}" ${g[k] ? 'checked' : ''}> ${t}</label>`).join('')}
+      </div>
+      <p class="muted" style="margin:12px 0 0">勾选后马上生效。亲友链接只能看照片和推荐，不能下载</p>
+    </div>
+    </section>
+
+    <section data-page="setup">
+    <div class="panel">
+      <div class="row between" style="margin-bottom:14px"><h3 style="margin:0">相册设计</h3><a class="muted" href="/g/${g.id}" target="_blank">在新窗口预览效果 ↗</a></div>
+      <div class="design">
+        <div>
+          <div class="dlabel">封面照片 <span class="muted">· 点击图片设置焦点（裁切时保留的位置）</span></div>
+          <div class="focus-wrap">
+            <div class="focus wide" id="focusWide"><span class="dot"></span><em>电脑</em></div>
+            <div class="focus tall" id="focusTall"><span class="dot"></span><em>手机</em></div>
+          </div>
+          <button class="btn small" id="pickCover" style="margin-top:12px">更换封面照片</button>
+        </div>
+        <div>
+          <div class="dlabel">封面样式</div>
+          <div class="opts" data-field="cover_style">${DESIGN_OPTS.cover_style.map(optCard).join('')}</div>
+          <div class="dlabel">照片排列</div>
+          <div class="opts" data-field="grid_style">${DESIGN_OPTS.grid_style.map(optCard).join('')}</div>
+          <div class="row" style="gap:28px">
+            <div><div class="dlabel">照片大小</div><div class="seg" data-field="thumb_size"><button data-v="small">小</button><button data-v="regular">标准</button><button data-v="large">大</button></div></div>
+            <div><div class="dlabel">照片间距</div><div class="seg" data-field="grid_spacing"><button data-v="regular">标准</button><button data-v="large">宽松</button></div></div>
+          </div>
+          <div class="row" style="gap:28px">
+            <div><div class="dlabel" style="margin-top:22px">主题</div><div class="seg" data-field="theme"><button data-v="auto">跟随品牌</button><button data-v="classic">经典</button><button data-v="modern">现代</button><button data-v="editorial">杂志</button></div></div>
+            <div><div class="dlabel" style="margin-top:22px">客户页面语言</div><div class="seg" data-field="lang"><button data-v="zh">中文</button><button data-v="en">English</button></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div class="panel">
       <h3>相册设置</h3>
@@ -674,21 +717,28 @@ async function renderGallery(id, part) {
           <div class="field"><label>欢迎文字（封面下面，留空不显示）</label><textarea name="welcome" rows="4" maxlength="500">${esc(g.welcome)}</textarea></div>
           <div class="field"><label>拍摄故事（留空不显示）</label><textarea name="story" rows="4" maxlength="5000">${esc(g.story)}</textarea></div>
         </div>
-        <div class="dlabel">主客户可以做什么 <span class="muted">· 亲友链接只能看照片和推荐，不能下载</span></div>
-        <div class="row" style="gap:22px;margin-bottom:20px;font-size:14px">
-          ${[['allow_view', '打开相册看照片'], ['allow_select', '选片'], ['allow_download_retouched', '下载精修成片'], ['allow_download_original', '下载原片'], ['allow_download_video', '下载影片']].map(([k, t]) => `<label><input type="checkbox" name="${k}" ${g[k] ? 'checked' : ''}> ${t}</label>`).join('')}
-        </div>
-        <div class="row between">
-          <span class="row"><button class="btn solid">保存设置</button><span class="badge warn hidden" id="setDirty">有修改还没保存</span></span>
-          <span class="row"><button type="button" class="btn small" id="archGallery">${g.archived_at ? '取消归档' : '归档'}</button><button type="button" class="btn danger small" id="delGallery">删除相册</button></span>
-        </div>
+        <span class="row"><button class="btn solid">保存设置</button><span class="badge warn hidden" id="setDirty">有修改还没保存</span></span>
       </form>
-    </div>`;
+    </div>
 
-  document.querySelectorAll('[data-part]').forEach((b) => b.onclick = () => { const to = `${id}/${b.dataset.part}`; if (location.hash === '#' + to) route(); else location.hash = to; });
+    <div class="panel row between"><h3 style="margin:0">归档或删除</h3>
+      <span class="row"><button class="btn small" id="archGallery">${g.archived_at ? '取消归档' : '归档'}</button><button class="btn danger small" id="delGallery">删除相册</button></span>
+    </div>
+    </section>
+
+    <section data-page="stats">
+    <div class="panel" id="galStats"></div>
+    </section>`;
+
+  document.querySelectorAll('[data-part]').forEach((b) => b.onclick = () => { history.replaceState(null, '', `#${id}/${b.dataset.part}`); route(); });
   renderShare(g);
   setupDesign(g);
-  renderStats($('galStats'), g.id);
+  $('gtabs').querySelectorAll('button').forEach((b) => b.onclick = () => goPage(b.dataset.to));
+  showPage(gPage);
+  document.querySelectorAll('[data-flag]').forEach((c) => c.onchange = async () => {
+    try { await api('PATCH', '/api/admin/galleries/' + id, { [c.dataset.flag]: c.checked ? 1 : 0 }); toast('已更新，客户那边马上生效'); } catch (e) { toast(e.message); }
+    renderGallery(id);
+  });
   if ($('offerSeg')) $('offerSeg').querySelectorAll('button').forEach((b) => b.onclick = async () => {
     await api('PATCH', '/api/admin/galleries/' + id, { offer_retouch: +b.dataset.v });
     toast(+b.dataset.v ? '已开启精修，客户可以选片' : '已关闭精修，客户页面不再显示选片');
@@ -850,25 +900,25 @@ async function renderGallery(id, part) {
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); uploadFiles(id, [...e.dataTransfer.files]); };
-  paintUpNote(id);
+  paintUpNote(id); paintProg();
   renderVideos(id, D.videos);
 
   // 设置
   // 还没保存的修改先记着：切换标签、上传、换封面都会重画这一页，不能把写到一半的内容弄丢
-  const form = $('settings'), fields = [...form.elements].filter((el) => el.name), val = (el) => (el.type === 'checkbox' ? el.checked : el.value), kept = drafts.get(id) || {};
-  const was = new Map(fields.map((el) => [el.name, val(el)]));
-  for (const el of fields) if (el.name in kept) { if (el.type === 'checkbox') el.checked = kept[el.name]; else el.value = kept[el.name]; }
+  const form = $('settings'), fields = [...form.elements].filter((el) => el.name), kept = drafts.get(id) || {};
+  const was = new Map(fields.map((el) => [el.name, el.value]));
+  for (const el of fields) if (el.name in kept) el.value = kept[el.name];
   const keep = () => {
-    const d = Object.fromEntries(fields.filter((el) => val(el) !== was.get(el.name)).map((el) => [el.name, val(el)])), n = Object.keys(d).length;
+    const d = Object.fromEntries(fields.filter((el) => el.value !== was.get(el.name)).map((el) => [el.name, el.value])), n = Object.keys(d).length;
     if (n) drafts.set(id, d); else drafts.delete(id);
-    $('setDirty').classList.toggle('hidden', !n);
+    $('setDirty').classList.toggle('hidden', !n); $('tabDirty').classList.toggle('hidden', !n);
     (drafts.size ? addEventListener : removeEventListener)('beforeunload', leaving);
   };
   form.oninput = keep; keep();
   $('settings').onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target));
-    body.select_limit = +body.select_limit || 0; for (const k of ['allow_view', 'allow_select', 'allow_download_retouched', 'allow_download_original', 'allow_download_video']) body[k] = e.target[k].checked ? 1 : 0;
+    body.select_limit = +body.select_limit || 0;
     try { await api('PATCH', '/api/admin/galleries/' + id, body); } catch (err) { return toast(err.message); }
     drafts.delete(id); toast('已保存'); renderGallery(id);
   };
@@ -878,7 +928,10 @@ async function renderGallery(id, part) {
   };
   $('archGallery').onclick = async () => { await api('POST', `/api/admin/galleries/${id}/archive`, { on: !g.archived_at }); toast(g.archived_at ? '已取消归档' : '已归档，客户的链接照常能用'); renderGallery(id);
   };
-  if (part && $(ANCHOR[part])) requestAnimationFrame(() => $(ANCHOR[part]).scrollIntoView({ block: 'start' }));
+  scrollTo(0, y); // 重画时停在原来的位置
+  // 从待处理或通知过来：要看的东西不在画面上半部才滑过去
+  const to = part === 'tweak' && $('revPanel') || $('gtop'), top = to.getBoundingClientRect().top;
+  if (part && part !== 'photo' && (top < 0 || top > innerHeight * .6)) to.scrollIntoView();
 }
 
 // ---------- 状态、对话、轮次 ----------
@@ -961,6 +1014,10 @@ function renderShare(g) {
   const row = (a) => `<div class="share" style="margin-bottom:8px"><input readonly value="${shareUrl(a.token)}" aria-label="${esc(T(a.name))}链接">
     <button class="btn solid" data-copy="${a.id}">复制链接</button><button class="btn" data-regen="${a.id}">重新生成</button>${a.role === 'guest' ? `<button class="btn ghost" data-rm="${a.id}">删除</button>` : ''}</div>`;
   const live = !g.link_problem || g.link_problem === 'closed';
+  const copyLink = (a) => copy(shareUrl(a.token) + (pw ? `\n密码：${pw}` : ''), pw ? '链接和密码已复制' : g.has_password ? '链接已复制（不含密码）' : '链接已复制');
+  $('shareBar').innerHTML = `<button class="btn small solid" id="barCopy">${pw ? '复制客户链接和密码' : '复制客户链接'}</button>
+    <span>${g.link_problem ? linkBadge(g) : g.expires_at ? `有效到 <b>${dateOnly(g.expires_at)}</b>` : '永久有效'}</span>${g.has_password ? '' : '<span class="badge warn">没有密码</span>'}<button class="btn small ghost" id="barMore">更多…</button>`;
+  $('barCopy').onclick = () => copyLink(owner); $('barMore').onclick = () => goPage('share');
   $('shareBox').innerHTML = `
     <div class="dlabel">主客户链接 <span class="muted">· 可以选片、提交、下载</span></div>${row(owner)}
     <div class="dlabel" style="margin-top:18px">亲友链接 <span class="muted">· 只能看照片和推荐，不影响主客户的选片</span></div>
@@ -982,7 +1039,7 @@ function renderShare(g) {
   const reload = () => renderGallery(g.id);
   const act = async (url, body, msg) => { try { await api('POST', url, body || {}); toast(msg); reload(); } catch (e) { toast(e.message); } };
   const byId = (id) => D.actors.find((a) => a.id === +id);
-  $('shareBox').querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(shareUrl(byId(b.dataset.copy).token) + (pw ? `\n密码：${pw}` : ''), pw ? '链接和密码已复制' : g.has_password ? '链接已复制（不含密码）' : '链接已复制'));
+  $('shareBox').querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copyLink(byId(b.dataset.copy)));
   $('shareBox').querySelectorAll('[data-regen]').forEach((b) => b.onclick = () => confirm(`重新生成「${T(byId(b.dataset.regen).name)}」的链接？\n旧链接会立即失效，要把新链接再发给对方。`) && act(`/api/admin/actors/${b.dataset.regen}/regenerate`, null, '已换成新链接，旧链接失效'));
   $('shareBox').querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => confirm(`删除「${T(byId(b.dataset.rm).name)}」的链接？对方会立即打不开，之前的推荐会保留。`) && act(`/api/admin/actors/${b.dataset.rm}/remove`, null, '已删除'));
   $('addGuest').onclick = () => { const name = prompt('这条链接给谁用？（例如：妈妈、伴娘团）', '亲友'); if (name !== null) act(`/api/admin/galleries/${g.id}/actors`, { name }, '已新增亲友链接'); };
@@ -1280,7 +1337,16 @@ function renderVideos(id, list) {
   if (list.some((j) => j.status === 'processing')) vpoll = setTimeout(refreshVideos, 3000, id);
 }
 
-let uploading = false, upNote = null;
+let uploading = false, upNote = null, upProg = null;
+// 上传进度：每次都找现在画面上的元素，页面重画或换到别的分页后也看得到
+function paintProg() {
+  if (!upProg || D?.gallery.id !== upProg.id || !$('prog')) return;
+  const { done, total } = upProg;
+  $('gtabs').querySelector('[data-to=photos] span').textContent = `↑ ${done}/${total}`;
+  if (setTab === 'video') return;
+  $('prog').classList.remove('hidden'); $('prog').firstElementChild.style.width = (done / total * 100) + '%';
+  $('dropText').innerHTML = `正在上传 ${done} / ${total}…<br><small>上传过程中请不要关闭页面</small>`;
+}
 const PHOTO = /\.(jpe?g|png|tiff?|webp|gif)$/i;
 // 上传结果留在页面上，直到按「知道了」：哪些不是照片、哪些没传成功
 function paintUpNote(id) {
@@ -1306,9 +1372,7 @@ async function uploadFiles(id, files) {
   const set = setTab, folder = curFolder, total = files.length;
   const folderParam = set === 'original' && typeof curFolder === 'number' ? `&folder=${curFolder}` : '';
   let done = 0, same = 0, failed = [];
-  const prog = $('prog'), text = $('dropText');
-  prog.classList.remove('hidden');
-  const update = () => { prog.firstElementChild.style.width = (done / total * 100) + '%'; text.innerHTML = `正在上传 ${done} / ${total}…<br><small>上传过程中请不要关闭页面</small>`; };
+  const update = () => { upProg = { id, done, total }; paintProg(); };
   update();
   addEventListener('beforeunload', block);
   const queue = [...files];
@@ -1326,7 +1390,7 @@ async function uploadFiles(id, files) {
   };
   await Promise.all([worker(), worker(), worker()]);
   removeEventListener('beforeunload', block);
-  uploading = false;
+  uploading = false; upProg = null;
   upNote = failed.length || skipped.length ? { id, set, folder, skipped, failed } : null;
   if (failed.length) toast(`${total - failed.length} 张上传完成，${failed.length} 张失败`);
   else toast(`${total} 张照片上传完成${same ? `，其中 ${same} 张和原来一样，没有更新` : ''}`);

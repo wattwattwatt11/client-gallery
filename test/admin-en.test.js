@@ -45,3 +45,12 @@ test('带数字和名字的句子', () => {
   assert.equal(T('妈妈'), '妈妈'); assert.equal(T(undefined), undefined);
   for (const [k, v] of Object.entries(SERVER)) { const vars = (s) => [...new Set([...s.matchAll(/\{(\w+)/g)].map((m) => m[1]))].sort().join(); assert.equal(vars(v), vars(k), k); }
 });
+test('相册的五个分页都有内容，待处理的每一种都指得到分页', () => {
+  const vars = {}; vm.runInNewContext(['PAGES', 'PAGE_OF', 'PART'].map((k) => `v.${k} = ${new RegExp(`const ${k} = ({.*});`).exec(zh)[1]};`).join('\n'), { v: vars });
+  const pages = Object.keys(vars.PAGES);
+  assert.deepEqual([...zh.matchAll(/<section data-page="(\w+)">/g)].map((m) => m[1]).sort(), [...pages].sort());
+  for (const p of Object.values(vars.PAGE_OF)) assert.ok(pages.includes(p), p);
+  for (const p of Object.values(vars.PART)) assert.ok(vars.PAGE_OF[p] || pages.includes(p) || p === 'unlinked', p); // unlinked 在照片页
+  // 每个区块只出现一次，搬动时没有漏掉或重复
+  for (const id of ['filePanel', 'favPanel', 'revPanel', 'sharePanel', 'galStats', 'settings', 'archGallery', 'delGallery', 'pickCover']) assert.equal(zh.split(`id="${id}"`).length, 2, id);
+});
