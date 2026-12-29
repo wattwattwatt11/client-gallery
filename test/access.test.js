@@ -105,3 +105,37 @@ test('链接预览：有名字和封面，特殊字符不会变成代码；失�
   assert.equal((await c.get(`/g/${t}/cover.jpg`)).status, 410);
   assert.ok((await c.get('/g/nope')).buf.toString().includes('<title>Gallery</title>'));
 });
+test('摄影师可以在后台查看相册密码；数据库里没有明文，别人看不到，重设后只显示新的', async () => {
+  const { DatabaseSync } = require('node:sqlite'), sql = (q, ...a) => { const db = new DatabaseSync(s.dir + '/gallery.db'); db.exec('PRAGMA busy_timeout = 2000'); const r = db.prepare(q).all(...a); db.close(); return r; };
+  const g = await gallery(s, { password: 'Rose-8264' }), url = `/api/admin/galleries/${g.id}/password`, t = await g.token(), see = async () => (await s.admin.get(url)).json.password;
+  assert.equal(await see(), 'Rose-8264');
+  assert.equal((await s.client().get(url)).status, 401);
+  assert.doesNotMatch(JSON.stringify(sql('SELECT * FROM galleries WHERE id = ?', g.id)), /Rose-8264/);
+  for (const u of ['/api/admin/galleries', '/api/admin/galleries/' + g.id]) assert.doesNotMatch((await s.admin.get(u)).buf.toString(), /password_enc|Rose-8264/);
+  // 以前设的只有哈希：看不到，客户输对之后才有；输错不会存
+  sql("UPDATE galleries SET password_enc = '' WHERE id = ?", g.id); assert.equal(await see(), null);
+  const c = s.client('5.5.5.5'); await c.post(`/api/g/${t}/auth`, { password: 'wrong' }); assert.equal(await see(), null);
+  assert.equal((await c.post(`/api/g/${t}/auth`, { password: 'Rose-8264' })).status, 200); assert.equal(await see(), 'Rose-8264');
+  // 哈希换了、加密的那份没换（例如退回旧版本时重设过）：不显示过时的密码
+  const [{ password_enc: old }] = sql('SELECT password_enc FROM galleries WHERE id = ?', g.id);
+  await s.admin.post(url, { password: 'newpass' }); assert.equal(await see(), 'newpass');
+  sql('UPDATE galleries SET password_enc = ? WHERE id = ?', old, g.id); assert.equal(await see(), null);
+  await s.admin.post(url, { password: '' }); assert.equal(await see(), null);
+  assert.equal(sql('SELECT password_enc FROM galleries WHERE id = ?', g.id)[0].password_enc, '');
+});
+test('批量删除：只删这个相册里选中的，文件和历史版本一起清掉，封面会换', async () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const a = await gallery(s), b = await gallery(s), other = await addPhoto(s, b.id, 'x.jpg'), ids = [];
+  for (const n of ['1.jpg', '2.jpg', '3.jpg']) ids.push(await addPhoto(s, a.id, n));
+  await addPhoto(s, a.id, '1.jpg'); // 第 1 张有历史版本
+  const t = await a.token(), c = s.client(), url = `/api/admin/galleries/${a.id}/photos/delete`, count = () => ['full', 'web', 'thumb'].map((d) => fs.readdirSync(path.join(s.dir, 'photos', a.id, d)).length).join();
+  await s.admin.patch('/api/admin/galleries/' + a.id, { cover_photo_id: ids[0] }); await c.put(`/api/g/${t}/favorites/${ids[0]}`);
+  assert.equal((await c.post(url, { photo_ids: ids })).status, 401);
+  const r = await s.admin.post(url, { photo_ids: [ids[0], ids[0], String(ids[1]), other, 99999, 'x'] });
+  assert.deepEqual([r.status, r.json.deleted], [200, 2]);
+  const d = (await s.admin.get('/api/admin/galleries/' + a.id)).json;
+  assert.deepEqual([d.photos.map((p) => p.id), d.favorites.length, d.gallery.cover_photo_id], [[ids[2]], 0, null]);
+  assert.equal(count(), '1,1,1', '只剩第 3 张的文件');
+  assert.equal((await s.admin.get('/api/admin/galleries/' + b.id)).json.photos.length, 1, '别的相册不受影响');
+  assert.equal((await s.admin.post(url, { photo_ids: [ids[0]] })).status, 400); assert.equal((await s.admin.post(url, {})).status, 400);
+});

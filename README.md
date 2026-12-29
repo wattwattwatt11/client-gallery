@@ -31,7 +31,7 @@ A self-hosted client gallery for photographers, built as a lightweight alternati
 - Cover focal point, cover style, grid layout and spacing are adjustable per gallery
 - Sort by capture time (EXIF DateTimeOriginal, including sub-seconds), by filename, or by manual drag-and-drop
 - Visit statistics: daily visits and unique visitors, most-viewed photos, downloads, mobile vs desktop. Your own admin visits are excluded, and no IP addresses are stored.
-- **Access control**: per-gallery client and family links, expiry, instant revoke, hashed passwords with rate limiting, separate download switches for originals and retouched photos
+- **Access control**: per-gallery client and family links, expiry, instant revoke, hashed gallery passwords with rate limiting (an encrypted copy lets the photographer look one up later), separate download switches for originals and retouched photos
 - **Download jobs**: server-side ZIPs with progress, resumable parts and accurate delivery stats
 - **Multiple photographers**: optional public sign-up with email confirmation, isolated accounts, storage limits, a landing page and an owner-only platform page. Sign-up is off by default.
 - **Notifications** (in-app and email) and an activity log per gallery

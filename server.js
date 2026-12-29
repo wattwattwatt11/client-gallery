@@ -278,6 +278,21 @@ const isHiddenPhoto = (p) => !!p.folder_id && !!q('SELECT hidden FROM folders WH
 const safeName = (s) => String(s).replace(/[\\/:*?"<>|]/g, '_').trim() || '_';
 // 输对密码后的通行 cookie；重设密码后旧 cookie 自动失效
 const passFor = (g) => crypto.createHmac('sha256', SECRET).update(g.id + ':' + g.password_hash).digest('hex').slice(0, 32);
+// 相册密码另外加密存一份，摄影师忘了可以在后台看。钥匙在数据库外面，只拿到数据库解不开；
+// 和哈希绑在一起：密码换过（包括退回旧版本时换的）就解不开，不会显示过时的密码
+const pwKey = Buffer.from(crypto.hkdfSync('sha256', SECRET, '', 'gallery-password', 32));
+function sealPw(gid, hash, plain) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', pwKey, iv).setAAD(Buffer.from(gid + ':' + hash));
+  return Buffer.concat([iv, c.update(plain, 'utf8'), c.final(), c.getAuthTag()]).toString('base64url');
+}
+function openPw(g) {
+  if (!g.password_hash || !g.password_enc) return null;
+  try {
+    const b = Buffer.from(g.password_enc, 'base64url'), d = crypto.createDecipheriv('aes-256-gcm', pwKey, b.subarray(0, 12)).setAAD(Buffer.from(g.id + ':' + g.password_hash));
+    d.setAuthTag(b.subarray(-16));
+    return d.update(b.subarray(12, -16), undefined, 'utf8') + d.final('utf8');
+  } catch { return null; }
+}
 const limits = access.limiter(q, SECRET);
 // 选中的照片都有精修了 → 自动算「全部交付」
 function checkDelivered(gid, notifyMe = true) {
@@ -448,14 +463,14 @@ app.get('/api/admin/galleries', requireAdmin, (req, res) => {
 });
 
 // 给后台用的相册资料：不含密码和密码哈希
-function adminGallery({ password, password_hash, link_before_delete, account_id, ...g }) {
+function adminGallery({ password, password_hash, password_enc, link_before_delete, account_id, ...g }) {
   return { ...g, has_password: !!password_hash, link_problem: access.linkProblem({ ...g, password_hash })?.error || null };
 }
 const randomPin = () => String(crypto.randomInt(0, 1e6)).padStart(6, '0');
 async function setPassword(gid, pw) {
-  const plain = String(pw || '').trim();
-  q('UPDATE galleries SET password_hash = ?, password = ? WHERE id = ?')
-    .run(plain ? await access.hashPassword(plain) : '', plain ? 'locked-' + access.newToken() : '', gid);
+  const plain = String(pw || '').trim(), hash = plain ? await access.hashPassword(plain) : '';
+  q('UPDATE galleries SET password_hash = ?, password = ?, password_enc = ? WHERE id = ?')
+    .run(hash, plain ? 'locked-' + access.newToken() : '', plain ? sealPw(gid, hash, plain) : '', gid);
   q('DELETE FROM auth_attempts WHERE scope = ?').run('g:' + gid);
 }
 const validDays = (d) => [30, 60, 90, 180, 365].includes(Number(d));
@@ -557,8 +572,10 @@ app.post('/api/admin/galleries/:gid/password', requireAdmin, loadGallery, async 
   if (pw && pw.length < 4) return res.status(400).json({ error: '密码至少 4 位' });
   await setPassword(req.gallery.id, pw);
   audit(req, req.gallery.id, pw ? 'password_set' : 'password_clear');
-  res.json({ password: pw }); // 只在这一次返回，之后查不到
+  res.json({ password: pw });
 });
+// 相册资料里不带密码，要看才另外拿；null = 这个版本之前设的，还不知道
+app.get('/api/admin/galleries/:gid/password', requireAdmin, loadGallery, (req, res) => res.set('Cache-Control', 'no-store').json({ password: openPw(req.gallery) }));
 app.post('/api/admin/galleries/:gid/link', requireAdmin, loadGallery, (req, res) => {
   const g = req.gallery, { action } = req.body;
   if (action === 'revoke') q('UPDATE galleries SET link_enabled = 0, revoked_at = ? WHERE id = ?').run(access.NOW(), g.id);
@@ -1043,13 +1060,25 @@ app.post('/api/admin/photos/:pid/merge', requireAdmin, loadPhoto, (req, res) => 
   });
   res.json({ ok: true, id: t.id });
 });
-app.delete('/api/admin/photos/:pid', requireAdmin, loadPhoto, (req, res) => {
-  const p = req.photo, files = vers.of(p.id);
-  audit(req, p.gallery_id, 'photo_delete', { before: p.filename });
-  q('DELETE FROM photos WHERE id = ?').run(p.id);
-  q('UPDATE galleries SET cover_photo_id = NULL WHERE cover_photo_id = ?').run(p.id);
-  for (const d of [p, ...files.map((x) => ({ ...x, filename: x.original_filename }))]) for (const s of SIZES) fs.rmSync(fileFor(d, s), { force: true });
-  res.json({ ok: true });
+function removePhotos(req, list) {
+  const files = list.flatMap((p) => [p, ...vers.of(p.id).map((x) => ({ ...x, filename: x.original_filename }))]);
+  // 资料先全部删成功，才动文件：中途出错时不会剩下没有文件的照片
+  tx(() => {
+    for (const p of list) {
+      audit(req, p.gallery_id, 'photo_delete', { before: p.filename });
+      q('DELETE FROM photos WHERE id = ?').run(p.id);
+      q('UPDATE galleries SET cover_photo_id = NULL WHERE cover_photo_id = ?').run(p.id);
+    }
+  });
+  for (const d of files) for (const s of SIZES) fs.rmSync(fileFor(d, s), { force: true });
+}
+app.delete('/api/admin/photos/:pid', requireAdmin, loadPhoto, (req, res) => { removePhotos(req, [req.photo]); res.json({ ok: true }); });
+app.post('/api/admin/galleries/:gid/photos/delete', requireAdmin, loadGallery, (req, res) => {
+  const ids = new Set(Array.isArray(req.body.photo_ids) ? req.body.photo_ids.map(Number) : []);
+  const list = q('SELECT * FROM photos WHERE gallery_id = ?').all(req.gallery.id).filter((p) => ids.has(p.id));
+  if (!list.length) return res.status(400).json({ error: '这些照片已经不在了' });
+  removePhotos(req, list);
+  res.json({ ok: true, deleted: list.length });
 });
 
 // ---------- 客户 ----------
@@ -1075,6 +1104,8 @@ app.post('/api/g/:gid/auth', loadClient, async (req, res) => {
     return res.status(401).json({ error: t.left > 0 ? `密码不正确，还可以试 ${t.left} 次` : '密码不正确，请 15 分钟后再试' });
   }
   t.ok();
+  // 旧版本设的密码只有哈希：客户输对了，就补上加密的那一份
+  if (!openPw(g)) q('UPDATE galleries SET password_enc = ? WHERE id = ? AND password_hash = ?').run(sealPw(g.id, g.password_hash, req.body.password.trim()), g.id, g.password_hash);
   res.cookie('g_' + g.id, passFor(g), cookieOpts).json({ ok: true });
 });
 

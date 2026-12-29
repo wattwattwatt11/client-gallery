@@ -71,6 +71,7 @@
   .fhint { font-size: 12px; margin: 0 0 12px; }
   .selbar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--ink); color: #fff; padding: 10px 16px; margin-top: 16px; font-size: 13px; }
   .selbar select { margin-left: 6px; padding: 5px 8px; border: 0; color: var(--ink); }
+  .selbar .danger { margin-left: auto; background: #fff; }
   .selbar .btn.solid { background: #fff; color: var(--ink); border-color: #fff; }
   .selbar .btn.ghost { color: #fff; }
   .selbar .btn.ghost:hover { background: rgba(255,255,255,.12); color: #fff; }
@@ -315,7 +316,7 @@ async function api(method, url, body) {
 }
 const fmtSize = (b) => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : (b / 1e6).toFixed(1) + ' MB';
 const shareUrl = (token) => `${location.origin}/g/${token}`;
-let freshPw = null; // 刚设好的密码只在这个页面里留着，方便一起复制；刷新后就没有了
+let freshPw = null; // 正在看的相册的密码：{ id, pw, show }。复制链接时要马上用到，所以先拿好
 
 let ME = {};
 const siteName = () => document.querySelectorAll('[data-site]').forEach((x) => x.textContent = ME.site_name || 'Gallery Admin');
@@ -505,7 +506,7 @@ $('cfgTest').onclick = async () => { try { await api('POST', '/api/admin/setting
 $('newDlg').addEventListener('close', async () => {
   if ($('newDlg').returnValue !== 'ok') return;
   const body = Object.fromEntries(new FormData($('newForm')));
-  try { const { id } = await api('POST', '/api/admin/galleries', body); if (body.password) freshPw = { id, pw: body.password }; location.hash = id; }
+  try { const { id } = await api('POST', '/api/admin/galleries', body); if (body.password) freshPw = { id, pw: body.password, show: true }; location.hash = id; }
   catch (e) { toast(e.message); }
 });
 
@@ -651,13 +652,14 @@ async function renderGallery(id, part) {
         <button class="btn small" id="sortEdit">拖动调整顺序…</button>
         <span class="muted" id="sortHint"></span>
       </div>
+      <p class="muted fhint hidden" id="selHint" style="margin:12px 0 0"></p>
       <div class="thumbs" id="thumbs"></div>
       <div class="selbar hidden" id="selBar">
         <span>已选 <b id="selN">0</b> 张</span>
-        <label>移动到 <select id="moveTo"></select></label>
-        <button class="btn small solid" id="moveGo">移动</button>
+        <span class="row" id="moveBox"><label>移动到 <select id="moveTo"></select></label><button class="btn small solid" id="moveGo">移动</button></span>
         <button class="btn small ghost" id="selAll">全选当前</button>
         <button class="btn small ghost" id="selNone">取消选择</button>
+        <button class="btn small danger" id="delGo">删除…</button>
       </div>
     </div>
 
@@ -692,7 +694,7 @@ async function renderGallery(id, part) {
     toast(+b.dataset.v ? '已开启精修，客户可以选片' : '已关闭精修，客户页面不再显示选片');
     renderGallery(id);
   });
-  document.querySelectorAll('.tabs2 button').forEach((b) => b.onclick = () => { setTab = b.dataset.s; renderGallery(id); });
+  document.querySelectorAll('.tabs2 button').forEach((b) => b.onclick = () => { setTab = b.dataset.s; selected.clear(); renderGallery(id); });
 
   // 选片
   const sugText = (pid) => D.suggestions.filter((x) => x.photo_id === pid).map((x) => `${esc(T(x.name))}${x.note ? '：' + esc(x.note) : ''}`).join('<br>') || '<span class="muted">—</span>';
@@ -774,8 +776,12 @@ async function renderGallery(id, part) {
       <div class="fn">${showFolder && p.folder_id ? esc(folderById.get(p.folder_id)?.name) + ' · ' : ''}${esc(p.filename)}</div>
     </div>`).join('') || `<p class="muted">${setTab === 'original' && curFolder !== 'all' ? '这个文件夹还是空的，把照片拖到上面上传，或在「全部」里选中照片移动过来。' : ''}</p>`;
 
-  // 点选照片（Shift 连选）→ 批量移动到文件夹
-  if (setTab === 'original') {
+  // 点选照片（Shift 连选）→ 批量移动到文件夹、批量删除
+  const unit = setTab === 'video' ? '部影片' : '张照片', here = new Set(list.map((p) => p.id));
+  for (const x of selected) if (!here.has(x)) selected.delete(x);
+  $('selHint').classList.toggle('hidden', list.length < 2);
+  $('selHint').textContent = setTab === 'original' && folders.length ? '点选照片（按住 Shift 可连选），可以批量移动或删除' : '点选照片（按住 Shift 可连选），可以批量删除';
+  {
     let last = null;
     $('thumbs').querySelectorAll('.thumb').forEach((t, i) => t.onclick = (e) => {
       if (e.target.closest('.ops')) return;
@@ -795,6 +801,14 @@ async function renderGallery(id, part) {
       await api('POST', `/api/admin/galleries/${id}/photos/move`, { photo_ids: [...selected], folder_id: v ? +v : null });
       toast(`已移动 ${selected.size} 张到「${v ? folderById.get(+v).name : '未分类'}」`);
       selected.clear(); renderGallery(id);
+    };
+    $('delGo').onclick = async () => {
+      const ids = [...selected], picked = setTab === 'original' ? list.filter((p) => selected.has(p.id) && favIds.has(p.id)).map((p) => p.filename) : [];
+      if (!confirm(`删除这 ${ids.length} ${unit}？历史版本也会一起删除，不能恢复。${picked.length ? `\n\n客户已经选了其中 ${picked.length} 张：\n${picked.slice(0, 10).join('\n')}${picked.length > 10 ? '\n…' : ''}` : ''}`)) return;
+      $('delGo').disabled = true;
+      try { const r = await api('POST', `/api/admin/galleries/${id}/photos/delete`, { photo_ids: ids }); selected.clear(); toast(`已删除 ${r.deleted} ${unit}`); }
+      catch (e) { toast(e.message); }
+      renderGallery(id);
     };
     $('selAll').onclick = () => { list.forEach((p) => selected.add(p.id)); $('thumbs').querySelectorAll('.thumb').forEach((x) => x.classList.add('sel')); updateSelBar(); };
     $('selNone').onclick = () => { selected.clear(); $('thumbs').querySelectorAll('.thumb').forEach((x) => x.classList.remove('sel')); updateSelBar(); };
@@ -943,7 +957,7 @@ function linkBadge(g) {
 }
 function renderShare(g) {
   const owner = D.actors.find((a) => a.role === 'owner'), guests = D.actors.filter((a) => a.role === 'guest');
-  const pw = freshPw?.id === g.id ? freshPw.pw : '';
+  const pw = g.has_password && freshPw?.id === g.id ? freshPw.pw : '';
   const row = (a) => `<div class="share" style="margin-bottom:8px"><input readonly value="${shareUrl(a.token)}" aria-label="${esc(T(a.name))}链接">
     <button class="btn solid" data-copy="${a.id}">复制链接</button><button class="btn" data-regen="${a.id}">重新生成</button>${a.role === 'guest' ? `<button class="btn ghost" data-rm="${a.id}">删除</button>` : ''}</div>`;
   const live = !g.link_problem || g.link_problem === 'closed';
@@ -956,13 +970,19 @@ function renderShare(g) {
       <div class="row"><span>${!live ? linkBadge(g) : g.expires_at ? `有效到 <b>${dateOnly(g.expires_at)}</b>` : '<b>永久有效</b>'}</span>
         <select id="expDays" aria-label="有效期"><option value="">改有效期…</option>${[30, 60, 90, 180, 365].map((d) => `<option value="${d}">从今天起 ${d} 天</option>`).join('')}<option value="forever">永久</option></select>
         ${g.revoked_at ? '<button class="btn small" id="linkRestore">恢复使用</button>' : '<button class="btn small danger" id="linkRevoke">立即停用全部链接</button>'}</div>
-      <div class="row"><span>${pw ? `访问密码：<b>${esc(pw)}</b> <span class="muted">（离开页面后不再显示）</span>` : g.has_password ? '已设密码 <span class="muted">（为了安全不显示，忘了可以重设）</span>' : '<span class="badge warn">没有密码</span> 拿到链接的人都能打开'}</span>
-        <button class="btn small" id="pwSet">${g.has_password ? '重设密码' : '设置密码'}</button>${g.has_password ? '<button class="btn small ghost" id="pwClear">取消密码</button>' : ''}</div>
+      <div class="row"><span>${pw ? `访问密码：<b>${freshPw.show ? esc(pw) : '••••••'}</b>` : g.has_password ? '已设密码 <span class="muted">（旧密码要等客户下次输入后才看得到，也可以重设）</span>' : '<span class="badge warn">没有密码</span> 拿到链接的人都能打开'}</span>
+        ${pw ? `<button class="btn small" id="pwShow">${freshPw.show ? '隐藏密码' : '显示密码'}</button>` : ''}<button class="btn small" id="pwSet">${g.has_password ? '重设密码' : '设置密码'}</button>${g.has_password ? '<button class="btn small ghost" id="pwClear">取消密码</button>' : ''}</div>
     </div>`;
+  // 每次打开都重新拿：密码可能在别的电脑上改过
+  if (g.has_password) api('GET', `/api/admin/galleries/${g.id}/password`).then((r) => {
+    if (D.gallery.id !== g.id || r.password === (pw || null) || !$('shareBox')) return;
+    freshPw = r.password ? { id: g.id, pw: r.password, show: freshPw?.id === g.id && freshPw.show } : null; renderShare(g);
+  }).catch(() => {});
+  if ($('pwShow')) $('pwShow').onclick = () => { freshPw.show = !freshPw.show; renderShare(g); };
   const reload = () => renderGallery(g.id);
   const act = async (url, body, msg) => { try { await api('POST', url, body || {}); toast(msg); reload(); } catch (e) { toast(e.message); } };
   const byId = (id) => D.actors.find((a) => a.id === +id);
-  $('shareBox').querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(shareUrl(byId(b.dataset.copy).token) + (pw ? `\n密码：${pw}` : ''), pw || !g.has_password ? '链接已复制' : '链接已复制（不含密码）'));
+  $('shareBox').querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copy(shareUrl(byId(b.dataset.copy).token) + (pw ? `\n密码：${pw}` : ''), pw ? '链接和密码已复制' : g.has_password ? '链接已复制（不含密码）' : '链接已复制'));
   $('shareBox').querySelectorAll('[data-regen]').forEach((b) => b.onclick = () => confirm(`重新生成「${T(byId(b.dataset.regen).name)}」的链接？\n旧链接会立即失效，要把新链接再发给对方。`) && act(`/api/admin/actors/${b.dataset.regen}/regenerate`, null, '已换成新链接，旧链接失效'));
   $('shareBox').querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => confirm(`删除「${T(byId(b.dataset.rm).name)}」的链接？对方会立即打不开，之前的推荐会保留。`) && act(`/api/admin/actors/${b.dataset.rm}/remove`, null, '已删除'));
   $('addGuest').onclick = () => { const name = prompt('这条链接给谁用？（例如：妈妈、伴娘团）', '亲友'); if (name !== null) act(`/api/admin/galleries/${g.id}/actors`, { name }, '已新增亲友链接'); };
@@ -972,7 +992,7 @@ function renderShare(g) {
   $('pwSet').onclick = async () => {
     const v = prompt('新密码（至少 4 位）。留空会自动产生 6 位数字：', '');
     if (v === null) return;
-    try { const r = await api('POST', `/api/admin/galleries/${g.id}/password`, v.trim() ? { password: v } : { generate: true }); freshPw = { id: g.id, pw: r.password }; toast('密码已更新，客户要用新密码重新进入'); reload(); }
+    try { const r = await api('POST', `/api/admin/galleries/${g.id}/password`, v.trim() ? { password: v } : { generate: true }); freshPw = { id: g.id, pw: r.password, show: true }; toast('密码已更新，客户要用新密码重新进入'); reload(); }
     catch (e) { toast(e.message); }
   };
   if ($('pwClear')) $('pwClear').onclick = () => { if (confirm('取消密码？拿到链接的人都能打开。')) { freshPw = null; act(`/api/admin/galleries/${g.id}/password`, { password: '' }, '已取消密码'); } };
@@ -1048,9 +1068,10 @@ function setupDesign(g) {
 
 // ---------- 文件夹 ----------
 let curFolder = 'all';          // 'all' | 'none' | 文件夹 id
-const selected = new Set();     // 已点选、准备移动的照片
+const selected = new Set();     // 已点选、准备移动或删除的照片
 function updateSelBar() {
-  $('selBar').classList.toggle('hidden', !selected.size || setTab !== 'original' || !D.folders.length);
+  $('selBar').classList.toggle('hidden', !selected.size);
+  $('moveBox').classList.toggle('hidden', setTab !== 'original' || !D.folders.length);
   $('selN').textContent = selected.size;
 }
 function renderFolders(id, folders, originals) {
@@ -1072,7 +1093,7 @@ function renderFolders(id, folders, originals) {
       <button class="btn small ghost" data-op="hide">${cur.hidden ? '对客户公开' : '对客户隐藏'}</button>
       <button class="btn small ghost" data-op="delete">删除文件夹</button>
     </div>` : ''}
-    ${folders.length > 1 ? '<p class="muted fhint">拖动文件夹可调整顺序 · 点选照片（按住 Shift 可连选）可批量移动到其他文件夹</p>' : folders.length ? '<p class="muted fhint">点选照片（按住 Shift 可连选）可批量移动到其他文件夹</p>' : ''}`;
+    ${folders.length > 1 ? '<p class="muted fhint">拖动文件夹可调整顺序</p>' : ''}`;
 
   const where = cur ? `「${esc(cur.name)}」` : folders.length ? '「未分类」' : '';
   if (!uploading) $('dropText').innerHTML = `把调好色的原片拖到这里${where ? `，会上传到${where}` : ''}，或 <u>点击选择文件</u><br><small>JPG / PNG / TIFF / WebP / GIF 动图，同名文件会成为新版本，旧的留在历史里</small>`;
