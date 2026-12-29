@@ -391,17 +391,47 @@ function audit(req, gid, action, { photo = null, before = null, after = null } =
 const stamp = (html, name) => html.replace(`"/${name}"`, `"/${name}?v=${crypto.createHash('md5').update(fs.readFileSync(path.join(__dirname, 'public', name))).digest('hex').slice(0, 8)}"`);
 // 只有页面自己的脚本能执行：就算哪里漏了过滤，别人塞进来的代码也跑不起来
 const csp = (html) => "script-src 'self'" + [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => ` 'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join('') + "; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'";
-const page = (name, toEnglish) => {
+const page = (name, toEnglish, head) => {
   const html = ['style.css', 'gallery-en.js'].reduce(stamp, fs.readFileSync(path.join(__dirname, 'public', name), 'utf8'));
   const english = toEnglish && toEnglish(html);
   const rules = csp(html), rulesEn = english && csp(english);
   return (req, res) => {
     const en = english && req.cookies.admin_lang === 'en';
-    res.set({ 'Cache-Control': 'no-cache', Vary: 'Cookie', 'Content-Security-Policy': en ? rulesEn : rules }).type('html').send(en ? english : html);
+    res.set({ 'Cache-Control': 'no-cache', Vary: 'Cookie', 'Content-Security-Policy': en ? rulesEn : rules }).type('html').send(en ? english : head ? html.replace('<title>Gallery</title>', () => head(req)) : html);
   };
 };
+// 链接贴到 WhatsApp、微信、iMessage 时的预览：新人名字和封面。
+// 只放密码页本来就看得到的东西；失效的链接什么都不透露
+const coverOf = (g) => q('SELECT * FROM photos WHERE id = ? AND gallery_id = ?').get(g.cover_photo_id, g.id) || q('SELECT * FROM photos WHERE gallery_id = ? ORDER BY id LIMIT 1').get(g.id);
+const attr = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function shareHead(req) {
+  const hide = '<meta name="robots" content="noindex">', { g, problem } = resolveLink(req);
+  if (!g || problem) return '<title>Gallery</title>\n' + hide;
+  const cover = coverOf(g), name = brandOf(g.account_id).view(g).name, url = `${req.protocol}://${req.get('host')}/g/${encodeURIComponent(req.params.gid)}`;
+  const tags = [['og:type', 'website'], ['og:title', g.title], ['og:description', [g.event_date, name].filter(Boolean).join(' · ')], ['og:site_name', name], ['og:url', url],
+    ...(cover ? [['og:image', `${url}/cover.jpg?v=${shareKey(g, cover)}`], ['og:image:width', 1200], ['og:image:height', 630]] : [])];
+  return `<title>${attr(g.title)}</title>\n${hide}\n<meta name="twitter:card" content="summary_large_image">\n` + tags.filter(([, v]) => v).map(([k, v]) => `<meta property="${k}" content="${attr(v)}">`).join('\n');
+}
+const shareKey = (g, p) => crypto.createHash('md5').update(p.stored + (g.cover_focus || '')).digest('hex').slice(0, 10);
+const shareImages = new Map(); // 最近用到的预览图，留在内存里就够
 app.get('/admin', page('admin.html', adminEn.page));
-app.get('/g/:gid', page('gallery.html'));
+app.get('/g/:gid', page('gallery.html', null, shareHead));
+app.get('/g/:gid/cover.jpg', loadClient, async (req, res) => {
+  const g = req.gallery, p = coverOf(g); if (!p) return res.sendStatus(404);
+  const key = shareKey(g, p);
+  try {
+    let img = shareImages.get(key);
+    if (!img) {
+      // 按摄影师设的焦点裁成横图；WhatsApp 不显示太大的预览图，所以压小
+      const W = 1200, H = 630, src = await sharp(fileFor(p, 'web')).metadata(), k = Math.max(W / src.width, H / src.height), w = Math.max(W, Math.round(src.width * k)), h = Math.max(H, Math.round(src.height * k));
+      const [fx, fy] = (g.cover_focus || '50% 50%').split(' ').map((v) => Math.min(100, parseFloat(v)) / 100);
+      const cut = sharp(fileFor(p, 'web')).resize(w, h, { fit: 'fill' }).extract({ left: Math.round((w - W) * fx), top: Math.round((h - H) * fy), width: W, height: H });
+      for (const quality of [78, 60, 42]) { img = await cut.clone().jpeg({ quality, mozjpeg: true }).toBuffer(); if (img.length < 280e3) break; }
+      shareImages.set(key, img); if (shareImages.size > 40) shareImages.delete(shareImages.keys().next().value);
+    }
+    res.set('Cache-Control', 'private, max-age=86400').type('jpg').send(img);
+  } catch { res.sendStatus(404); }
+});
 
 // ---------- 管理员 ----------
 require('./lib/account-routes')({ app, q, people, notices, limits, requireAdmin, me, DATA_DIR });

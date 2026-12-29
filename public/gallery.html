@@ -132,7 +132,7 @@
   .tile .rev-tag.done { background: #eaf4ec; color: #2f6b40; }
   .tile.rev-on { outline: 2px solid #c98a2e; outline-offset: -2px; }
   .tile.rev-on .acts { opacity: 1; }
-  .tile .acts .rb.rev-on, #lbRev.rev-on { background-color: #c98a2e; color: #fff; }
+  .tile .acts .rb.rev-on, #lb #lbRev.rev-on { background-color: #c98a2e; color: #fff; }
   #lb #lbRev { width: auto; padding: 0 14px; border-radius: 22px; gap: 6px; font-size: 13px; white-space: nowrap; }
   #lb #lbRev .icon { width: 18px; height: 18px; }
 
@@ -157,15 +157,18 @@
   body.at-hero #selbar, body.at-hero #revbar { transform: translateY(200%); }
 
   /* 灯箱 */
+  /* 看大图时提示放上面，不挡住下面的备注 */
+  .viewing .toast { bottom: auto; top: calc(72px + env(safe-area-inset-top)); }
   #lb { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; }
   #lb .top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; gap: 8px; }
   #lb .top .name { font-size: 12px; color: var(--muted); letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #lb .top .tools { display: flex; gap: 4px; align-items: center; }
   #lb .iconbtn { flex: none; width: 44px; height: 44px; border: 0; background: none; display: flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 50%; text-decoration: none; }
   #lb .iconbtn:hover { background: rgba(0,0,0,.05); }
-  #lb .stage { flex: 1; position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 64px; touch-action: pan-y; }
-  #lb .stage img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 4px 30px rgba(0,0,0,.08); user-select: none; -webkit-user-drag: none; }
-  #lb .nav { position: absolute; top: 0; bottom: 0; width: 64px; border: 0; background: none; color: var(--ink); display: flex; align-items: center; justify-content: center; }
+  #lb .stage { flex: 1; position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 64px; overflow: hidden; touch-action: none; }
+  #lb .stage img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 4px 30px rgba(0,0,0,.08); user-select: none; -webkit-user-drag: none; cursor: zoom-in; }
+  #lb .stage.zoomed img { cursor: grab; box-shadow: none; }
+  #lb .nav { z-index: 1; position: absolute; top: 0; bottom: 0; width: 64px; border: 0; background: none; color: var(--ink); display: flex; align-items: center; justify-content: center; }
   #lb .nav.prev { left: 0; } #lb .nav.next { right: 0; }
   #lb .nav .icon { width: 28px; height: 28px; stroke-width: 1.2; }
   #lb .bottom { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); text-align: center; }
@@ -244,7 +247,7 @@
     <div class="mk" id="pwBrand"></div>
     <h1 id="pwTitle"></h1>
     <p id="pwDate"></p>
-    <input type="password" id="pwInput" aria-label="相册密码" placeholder="请输入相册密码" autocomplete="current-password" required>
+    <input type="text" id="pwInput" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="相册密码" placeholder="请输入相册密码" autocomplete="current-password" required>
     <button class="btn" type="submit">进入相册</button>
     <div class="err" id="pwErr"></div>
   </form>
@@ -309,7 +312,7 @@
   </div>
   <div class="stage" id="lbStage">
     <button class="nav prev" id="lbPrev" aria-label="上一张"><svg class="icon"><use href="#i-left"/></svg></button>
-    <img id="lbImg" alt="">
+    <img id="lbImg" alt="" draggable="false">
     <video id="lbVideo" class="hidden" controls playsinline preload="metadata"></video>
     <button class="nav next" id="lbNext" aria-label="下一张"><svg class="icon"><use href="#i-right"/></svg></button>
   </div>
@@ -615,7 +618,9 @@ function renderGrid() {
   view = renderFilters();
   // 排列：justified 等高行 / masonry 瀑布流 / square 方格
   // 照片大小：small 小（与最初版本一样）/ regular 标准 / large 大
-  const films = tab === 'video', style = films ? 'films' : G.grid_style || 'justified', size = G.thumb_size || 'regular', mobile = innerWidth < 760;
+  const films = tab === 'video', size = G.thumb_size || 'regular', mobile = innerWidth < 760;
+  // 手机太窄，等高行会变成横照一排一张，所以改用两栏
+  const style = films ? 'films' : (G.grid_style || 'justified') === 'justified' && mobile ? 'masonry' : G.grid_style || 'justified';
   const grid = $('grid');
   const W = grid.clientWidth || innerWidth;
   const target = { small: 280, regular: 380, large: 520 }[size]; // 电脑上每列的目标宽度
@@ -624,7 +629,8 @@ function renderGrid() {
     : Math.max(2, Math.round(W / target));
   // 影片居中：只有一部就放大到看得完整，多部时横式的一排两部
   const FH = mobile || view.length === 1 ? innerHeight * 0.72 : (W - 24) / 2 / (16 / 9);
-  const H = films ? FH : (mobile ? { small: 150, regular: 190, large: 240 } : { small: 280, regular: 360, large: 460 })[size];
+  // 行高不超过宽度的 1/2.2，一直一横一定排得进同一行，不会剩一张直照旁边空一块
+  const H = films ? FH : Math.min({ small: 280, regular: 360, large: 460 }[size], (W - 18) / 2.2);
   grid.className = G.grid_spacing === 'large' ? 'gap-large' : '';
   const tile = (p, i) => {
     const r = (p.width / p.height) || 1.5, on = favs.has(p.id);
@@ -700,8 +706,28 @@ function renderSelbar() {
   $('selCount').textContent = favs.size;
   $('selLimit').textContent = G.select_limit ? L(' / {n} 张', { n: G.select_limit }) : L(' 张');
 }
+// ---------- 手机的「返回」 ----------
+// 每打开一层（大图、比较、弹窗）就多一笔浏览记录，按返回只关掉最上面那层，不会离开相册
+const layers = () => [$('askDlg')?.open, $('dlDlg')?.open, !!cmp, cur >= 0].filter(Boolean).length;
+const depth = () => history.state?.d || 0;
+let own = 0;
+function syncBack() {
+  const n = layers();
+  if (own) return;
+  if (n > depth()) while (depth() < n) history.pushState({ d: depth() + 1 }, '');
+  else if (n < depth()) { own++; history.go(n - depth()); }
+}
+addEventListener('popstate', () => {
+  if (own) { own--; return syncBack(); }
+  for (let i = layers(); i > depth(); i--) if ($('askDlg').open) $('askDlg').close(); else if ($('dlDlg').open) $('dlDlg').close(); else if (cmp) closeCmp(); else closeLb();
+});
+history.scrollRestoration = 'manual';
+if (depth()) history.replaceState(null, '');
+function pop(dlg) { if (!dlg.open) dlg.showModal(); syncBack(); }
+for (const id of ['askDlg', 'dlDlg']) $(id).addEventListener('close', syncBack);
+
 // ---------- 弹窗 ----------
-function ask(title, html) { $('askTitle').textContent = L(title); $('askBody').innerHTML = html; if (!$('askDlg').open) $('askDlg').showModal(); }
+function ask(title, html) { $('askTitle').textContent = L(title); $('askBody').innerHTML = html; pop($('askDlg')); }
 $('askClose').onclick = () => $('askDlg').close();
 async function send(btn, fn) {
   btn.disabled = true;
@@ -745,7 +771,8 @@ const dlLabel = (x) => (x.scope.startsWith('folder:') ? x.label : L(x.label)); /
 let dlTimer = null;
 $('dlBtn').onclick = openDownloads;
 $('dlClose').onclick = () => $('dlDlg').close();
-$('dlDlg').addEventListener('close', () => clearTimeout(dlTimer));
+// 浏览器的 close 通知可能慢半拍：窗口已经又打开的话就不算
+$('dlDlg').addEventListener('close', () => { if (!$('dlDlg').open) clearTimeout(dlTimer); });
 async function openDownloads() {
   let list;
   try { list = await api('GET', `/api/g/${gid}/downloads`); } catch (e) { return toast(e.message); }
@@ -756,7 +783,7 @@ async function openDownloads() {
   if (!list.length) {
     $('dlTitle').textContent = L('下载影片');
     $('dlBody').innerHTML = `<p class="meta" style="margin-top:0">${L('下载的是原档。建议连接 Wi-Fi。')}</p>${filmRows}`;
-    if (!$('dlDlg').open) $('dlDlg').showModal();
+    pop($('dlDlg'));
     return;
   }
   // 主按钮：有精修就是全部成片，否则是全部照片
@@ -769,14 +796,52 @@ async function openDownloads() {
     ${rest.length ? `<div class="dlmore">${rest.map((x, i) => `<button data-s="${i + 1}"><span>${x.scope.startsWith('folder:') ? L('文件夹「{name}」', { name: esc(x.label) }) : x.scope === 'favorites' ? L('我选的照片') : esc(dlLabel(x))}<br><small>${L(SCOPE_NOTE[x.scope] || '调色原片')}</small></span><small>${info(x)}</small></button>`).join('')}</div>` : ''}${filmRows ? `<p class="meta" style="margin:20px 0 0">${L('影片不在 ZIP 里，请逐个下载：')}</p>${filmRows}` : ''}`;
   const all = [main, ...rest];
   $('dlBody').querySelectorAll('[data-s]').forEach((b) => b.onclick = () => confirmDownload(all[+b.dataset.s]));
-  if (!$('dlDlg').open) $('dlDlg').showModal();
+  pop($('dlDlg'));
 }
+// iPhone 和 iPad：用系统的分享选单，照片可以直接存进「照片」，不用解 ZIP。安卓下载单张本来就会进相簿
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const canSave = () => { try { return ios && navigator.canShare({ files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] }); } catch { return false; } };
+// 一次分享太多张手机会吃不消：每批最多 20 张、约 80 MB；超过 100 张还是用 ZIP
+const SAVE_MAX = 100, BATCH_N = 20, BATCH_B = 80e6;
+const scopeList = (s) => (s === 'retouched' || s === 'original' ? byset(s) : s === 'favorites' ? viewFor('favorites') : s.startsWith('folder:') ? viewFor('f:' + s.slice(7)) : []);
+let saveRun = 0;
+$('dlDlg').addEventListener('close', () => { if (!$('dlDlg').open) saveRun++; });
+async function savePhotos(list, from = 0) {
+  const run = ++saveRun, one = list.length === 1, files = [];
+  const bar = () => { $('dlBody').innerHTML = `<div>${L('准备中…')}</div><div class="pbar"><i style="width:${(from + files.length) / list.length * 100}%"></i></div><p class="meta">${one ? '' : L('正在准备 {a} / {b} 张', { a: from + files.length, b: list.length })}</p>`; };
+  $('dlTitle').textContent = L('存到手机相簿'); bar(); pop($('dlDlg'));
+  try {
+    for (let b = 0; from + files.length < list.length && files.length < BATCH_N && b < BATCH_B;) {
+      const p = list[from + files.length], res = await fetch(`/i/${gid}/${p.id}/full`);
+      if (!res.ok) throw new Error();
+      const blob = await res.blob(); if (run !== saveRun) return;
+      files.push(new File([blob], p.filename, { type: blob.type || 'image/jpeg' })); b += blob.size; bar();
+    }
+  } catch {
+    if (run !== saveRun) return;
+    $('dlBody').innerHTML = `<p style="margin-top:0">${L('照片没有拿齐，请检查网络后再试。')}</p><button class="btn solid" id="svGo">${L('重试')}</button>`;
+    $('svGo').onclick = () => savePhotos(list, from); return;
+  }
+  const to = from + files.length, more = to < list.length;
+  const share = async () => {
+    try { await navigator.share({ files }); } catch (e) { return e.name; }
+    if (more) savePhotos(list, to);
+    else if (one) $('dlDlg').close();
+    else { $('dlBody').innerHTML = `<p style="margin-top:0">${L('✓ 全部处理好了，打开手机的「照片」就看得到。')}</p><button class="btn solid" id="svEnd">${L('完成')}</button>`; $('svEnd').onclick = () => $('dlDlg').close(); }
+  };
+  // 单张先直接打开选单；手机不允许的话，再请客户按一下
+  if (one) { const e = await share(); if (run !== saveRun) return; if (!e || e === 'AbortError') return $('dlDlg').close(); }
+  $('dlBody').innerHTML = `<p style="margin-top:0">${L(one ? '照片准备好了。' : '第 {a}–{b} 张准备好了（共 {n} 张）。', { a: from + 1, b: to, n: list.length })}<br>${L('按下面的按钮，再选「存储图像」。')}</p><button class="btn solid" id="svGo">${L('存到手机相簿')}</button>`;
+  $('svGo').onclick = async () => { const e = await share(); if (e && e !== 'AbortError') toast('没有存成功，请再试一次，或改用 ZIP 下载'); };
+}
+$('lbDl').onclick = (e) => { const p = view[cur]; if (p.kind === 'video' || !canSave()) return; e.preventDefault(); savePhotos([p]); };
 function confirmDownload(x) {
-  const big = x.bytes > 100e6;
+  const big = x.bytes > 100e6, list = canSave() ? scopeList(x.scope) : [], save = list.length > 0 && list.length <= SAVE_MAX;
   $('dlTitle').textContent = dlLabel(x);
   $('dlBody').innerHTML = `<p style="margin-top:0">${L('{n} 张，约 <b>{size}</b>，预计{time}。', { n: x.count, size: fmtSize(x.bytes), time: fmtWait(x.bytes) })}${big ? '<br>' + L('建议连接 Wi-Fi，下载期间不要关闭页面。') : ''}${x.parts > 1 ? '<br>' + L('会分成 {n} 个 ZIP，哪个失败就重新下载哪个。', { n: x.parts }) : ''}</p>
-    <button class="btn solid" id="dlGo">${L('开始下载')}</button><button class="btn ghost" id="dlBack" style="margin-top:8px">${L('返回')}</button>`;
+    ${save ? `<button class="btn solid" id="dlSave">${L('存到手机相簿')}</button>` : ''}<button class="btn ${save ? '' : 'solid'}" id="dlGo" ${save ? 'style="margin-top:8px"' : ''}>${L(save ? '下载 ZIP 文件' : '开始下载')}</button><button class="btn ghost" id="dlBack" style="margin-top:8px">${L('返回')}</button>`;
   $('dlBack').onclick = openDownloads;
+  if (save) $('dlSave').onclick = () => savePhotos(list);
   $('dlGo').onclick = async () => {
     $('dlGo').disabled = true;
     try { showJob(await api('POST', `/api/g/${gid}/downloads`, { scope: x.scope }), x, true); }
@@ -839,8 +904,8 @@ const bindMarks = (box, p) => box.querySelectorAll('[data-m]').forEach((b) => b.
 
 // ---------- 并排比较 ----------
 let cmp = null;
-function openCmp(list, at, n, fixed) { cmp = { list, at, n, fixed }; $('cmp').classList.remove('hidden'); document.body.style.overflow = 'hidden'; renderCmp(); }
-function closeCmp() { cmp = null; $('cmp').classList.add('hidden'); if (cur < 0) document.body.style.overflow = ''; if (cur >= 0) updateLb(); else renderGrid(); }
+function openCmp(list, at, n, fixed) { cmp = { list, at, n, fixed }; $('cmp').classList.remove('hidden'); document.body.style.overflow = 'hidden'; syncBack(); renderCmp(); }
+function closeCmp() { cmp = null; $('cmp').classList.add('hidden'); if (cur < 0) document.body.style.overflow = ''; syncBack(); if (cur >= 0) updateLb(); else renderGrid(); }
 function renderCmp() {
   const { list, at, n, fixed } = cmp, show = list.slice(at, at + n), tall = innerHeight > innerWidth;
   // 看照片是横是直，挑能放最大的排法
@@ -895,11 +960,11 @@ function updateTile(p) {
 
 // ---------- 灯箱 ----------
 function stopFilm() { const v = $('lbVideo'); if (!v.getAttribute('src')) return; v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); }
-function openLb(i) { cur = i; $('lb').classList.remove('hidden'); document.body.style.overflow = 'hidden'; updateLb(); }
+function openLb(i) { cur = i; $('lb').classList.remove('hidden'); document.body.classList.add('viewing'); document.body.style.overflow = 'hidden'; syncBack(); updateLb(); }
 async function closeLb() {
   const last = view[cur];
   saveNote();
-  stopFilm(); cur = -1; $('lb').classList.add('hidden'); document.body.style.overflow = '';
+  stopFilm(); cur = -1; $('lb').classList.add('hidden'); document.body.classList.remove('viewing'); document.body.style.overflow = ''; zoomReset(); syncBack();
   if (tab === 'favorites' || filter !== 'all' || tools === $('filters').classList.contains('hidden')) renderGrid();
   // 回到刚才看的那一张
   const t = last && $('grid').querySelector(`.tile[data-i="${view.indexOf(last)}"]`), box = t?.getBoundingClientRect();
@@ -910,6 +975,7 @@ function updateLb() {
   const film = p.kind === 'video', v = $('lbVideo'), src = film ? img(p, 'play') : '';
   $('lbImg').classList.toggle('hidden', film); v.classList.toggle('hidden', !film);
   if (!film) $('lbImg').src = big(p);
+  if (Z.id !== p.id) { zoomReset(); Z.id = p.id; }
   // 同一部影片不要重新载入，不然画面一更新就会从头播
   if ((v.getAttribute('src') || '') !== src) { stopFilm(); if (film) { v.poster = img(p, 'web'); v.src = src; } }
   // 停留超过 1 秒才算看过这张（快速翻页不计）
@@ -1043,18 +1109,65 @@ document.addEventListener('keydown', (e) => {
   else if (e.key.toLowerCase() === 'f' && canPick(view[cur])) toggleFav(view[cur]);
   else if (e.key.toLowerCase() === 'f' && canRev(view[cur])) toggleRev(view[cur]);
 });
-let tx = null;
-$('lbStage').addEventListener('touchstart', (e) => { tx = e.target.tagName === 'VIDEO' ? null : e.touches[0].clientX; }, { passive: true });
-$('lbStage').addEventListener('touchend', (e) => {
-  if (tx === null) return;
-  const dx = e.changedTouches[0].clientX - tx; tx = null;
-  if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+// ---------- 滑动翻页、放大 ----------
+// 两指放大，点两下（电脑点一下）放大或还原；放大后拖动看其他地方，没放大时左右滑翻页
+const Z = { s: 1, x: 0, y: 0, id: null }, stage = $('lbStage'), fingers = new Map();
+let hold = null, tap = null, pinch = null;
+const spot = (e) => { const b = stage.getBoundingClientRect(); return { x: e.clientX - b.left - b.width / 2, y: e.clientY - b.top - b.height / 2 }; };
+function zoomPaint(smooth) {
+  const i = $('lbImg'), lim = (v, size, box) => { const m = Math.max(0, (size * Z.s - box) / 2); return Math.max(-m, Math.min(m, v)); };
+  Z.x = lim(Z.x, i.offsetWidth, stage.clientWidth); Z.y = lim(Z.y, i.offsetHeight, stage.clientHeight);
+  i.style.transition = smooth && !still ? 'transform .2s' : 'none';
+  i.style.transform = Z.s === 1 ? '' : `translate(${Z.x}px, ${Z.y}px) scale(${Z.s})`;
+  stage.classList.toggle('zoomed', Z.s > 1);
+}
+// 放大后，手指（或鼠标）指着的地方留在原位
+function zoomTo(to, at, smooth) { to = Math.max(1, Math.min(5, to)); Z.x = at.x - (at.x - Z.x) * to / Z.s; Z.y = at.y - (at.y - Z.y) * to / Z.s; Z.s = to; zoomPaint(smooth); }
+function zoomReset(smooth) { Z.s = 1; Z.x = Z.y = 0; zoomPaint(smooth); }
+const filmNow = () => view[cur]?.kind === 'video';
+const grab = (p, swipe) => { hold = { x: p.x, y: p.y, ox: Z.x, oy: Z.y, swipe, moved: false }; };
+const pair = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+stage.addEventListener('pointerdown', (e) => {
+  if (e.button || e.target.closest('.nav, video')) return;
+  try { stage.setPointerCapture(e.pointerId); } catch {}
+  fingers.set(e.pointerId, spot(e));
+  if (fingers.size === 1) grab(spot(e), e.pointerType !== 'mouse');
+  else if (fingers.size === 2 && !filmNow()) { pinch = { ...pair(), s: Z.s }; tap = null; }
 });
+stage.addEventListener('pointermove', (e) => {
+  if (!fingers.has(e.pointerId) || !hold) return;
+  const p = spot(e); fingers.set(e.pointerId, p);
+  if (Math.hypot(p.x - hold.x, p.y - hold.y) > 8) hold.moved = true;
+  if (pinch && fingers.size === 2) { const n = pair(); Z.x += n.x - pinch.x; Z.y += n.y - pinch.y; zoomTo(Z.s * n.d / pinch.d, n); Object.assign(pinch, n); }
+  else if (!pinch && Z.s > 1) { Z.x = hold.ox + p.x - hold.x; Z.y = hold.oy + p.y - hold.y; zoomPaint(); }
+});
+function lift(e) {
+  if (!fingers.delete(e.pointerId)) return;
+  if (pinch) {
+    // 两指放开一指后，剩下的那指接着拖动，不当作翻页
+    if (fingers.size === 1) { pinch = null; grab([...fingers.values()][0], false); hold.moved = true; if (Z.s < 1.05) zoomReset(true); }
+    return;
+  }
+  const h = hold; hold = null;
+  if (!h || fingers.size || e.type === 'pointercancel') return;
+  const p = spot(e), dx = p.x - h.x, dy = p.y - h.y;
+  if (h.moved) { if (h.swipe && Z.s === 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1); return; }
+  if (filmNow()) return;
+  const now = Date.now(), twice = tap && now - tap.t < 320 && Math.hypot(p.x - tap.x, p.y - tap.y) < 40, mouse = e.pointerType === 'mouse';
+  tap = twice ? null : { t: now, ...p };
+  if (mouse ? !twice && Math.abs(p.x) <= $('lbImg').offsetWidth * Z.s / 2 : twice) Z.s > 1 ? zoomReset(true) : zoomTo(2.5, p, true);
+}
+for (const t of ['pointerup', 'pointercancel']) stage.addEventListener(t, lift);
+// 触控板两指开合：Chrome 送来的是按着 Ctrl 的滚轮，Safari 是 gesture
+stage.addEventListener('wheel', (e) => { if (!e.ctrlKey || filmNow()) return; e.preventDefault(); zoomTo(Z.s * Math.exp(-e.deltaY / 100), spot(e)); }, { passive: false });
+let gs = 1;
+stage.addEventListener('gesturestart', (e) => { e.preventDefault(); gs = Z.s; });
+stage.addEventListener('gesturechange', (e) => { e.preventDefault(); if (!fingers.size && !filmNow()) zoomTo(gs * e.scale, spot(e)); });
 // 还停在封面时先不出现底部的选片栏
 function atHero() { document.body.classList.toggle('at-hero', $('hero').getBoundingClientRect().bottom > innerHeight * 0.5 && ['center', 'left', 'split'].includes(G?.cover_style || 'center')); }
 new IntersectionObserver(atHero, { threshold: [0, 0.5, 1] }).observe($('hero'));
 // 宽度变了才重排：手机滑动时网址列收起只会改高度
-let rt, lastW = innerWidth; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (cmp) renderCmp(); if (G && innerWidth !== lastW) { lastW = innerWidth; renderGrid(); fades($('tabs')); } }, 200); });
+let rt, lastW = innerWidth; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (innerWidth !== lastW) zoomReset(); else zoomPaint(); if (cmp) renderCmp(); if (G && innerWidth !== lastW) { lastW = innerWidth; renderGrid(); fades($('tabs')); } }, 200); });
 // 长页面：显示看到第几张，点一下回到顶部
 let st; addEventListener('scroll', () => { if (st) return; st = setTimeout(() => {
   st = null; const far = G && scrollY > topY() + innerHeight * 1.5 && view.length > 12;
@@ -1067,7 +1180,7 @@ $('topBtn').onclick = () => scrollTo({ top: topY(), behavior: 'smooth' });
 load().then(() => {
   // 后台的「打包下载已选」按钮会带着 #download=favorites 打开这一页
   const m = /^#download=(\w+)$/.exec(location.hash);
-  if (m && G?.role === 'admin') api('GET', `/api/g/${gid}/downloads`).then((l) => { const x = l.find((i) => i.scope === m[1]); if (x) { confirmDownload(x); $('dlDlg').showModal(); } });
+  if (m && G?.role === 'admin') api('GET', `/api/g/${gid}/downloads`).then((l) => { const x = l.find((i) => i.scope === m[1]); if (x) { confirmDownload(x); pop($('dlDlg')); } });
 });
 </script>
 </body>

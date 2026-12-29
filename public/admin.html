@@ -48,13 +48,13 @@
   .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 16px; }
   .thumb { position: relative; aspect-ratio: 1; background: #ece8e2 center/cover no-repeat; }
   .thumb .fn { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; padding: 3px 6px; background: rgba(0,0,0,.5); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .thumb .ops { position: absolute; top: 4px; right: 4px; display: none; gap: 4px; }
+  .thumb .ops { position: absolute; top: 4px; left: 4px; right: 4px; display: none; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
   .thumb:hover .ops { display: flex; }
-  .thumb .ops button { border: 0; background: rgba(255,255,255,.92); font-size: 11px; padding: 3px 7px; }
+  .thumb .ops button { border: 0; background: rgba(255,255,255,.92); font-size: 11px; padding: 3px 5px; white-space: nowrap; }
   .thumb .fav { position: absolute; top: 4px; left: 4px; color: var(--heart); font-size: 16px; text-shadow: 0 0 3px #fff; }
   .thumb.cover { outline: 2px solid var(--accent); outline-offset: 2px; }
   .thumb.sel { outline: 3px solid var(--ink); outline-offset: 2px; }
-  .thumb.sel::after { content: '✓'; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+  .thumb.sel::after { content: '✓'; position: absolute; bottom: 24px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center; }
   #thumbs .thumb { cursor: pointer; }
 
   .fbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -212,7 +212,7 @@
     </div>
     <p class="muted" style="margin-top:0">密码保存后就看不到了，请现在记下来。之后可以随时重设。</p>
     <div class="row" style="justify-content:flex-end;margin-top:8px">
-      <button class="btn ghost" value="cancel" formnovalidate>取消</button>
+      <button type="button" class="btn ghost" data-close>取消</button>
       <button class="btn solid" value="ok">创建</button>
     </div>
   </form>
@@ -412,7 +412,7 @@ async function renderList() {
   $('lq').oninput = (e) => { L_.q = e.target.value; paint(); clearTimeout(findT); findT = setTimeout(findPhotos, 250); };
   $('lstatus').onchange = (e) => { L_.status = e.target.value; paint(); }; $('lsort').onchange = (e) => { L_.sort = e.target.value; paint(); };
   $('todos').querySelectorAll('[data-go]').forEach((b) => b.onclick = () => location.hash = b.dataset.go);
-  $('newBtn').onclick = () => { $('newForm').reset(); $('newPw').value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); $('newDlg').showModal(); };
+  $('newBtn').onclick = () => { $('newForm').reset(); $('newPw').value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); $('newDlg').returnValue = ''; $('newDlg').showModal(); };
   renderStats($('siteStats'), null);
 }
 // 跨相册找照片
@@ -557,6 +557,8 @@ async function renderPlatform() {
 }
 
 // ---------- 相册详情 ----------
+const drafts = new Map();
+const leaving = (e) => { if (drafts.size) { e.preventDefault(); e.returnValue = ''; } };
 let D, setTab = 'original', favFilter = 'all', revFilter = 'all';
 const ANCHOR = { pick: 'favPanel', note: 'favPanel', tweak: 'revPanel', unlinked: 'filePanel', share: 'sharePanel' };
 async function renderGallery(id, part) {
@@ -642,6 +644,7 @@ async function renderGallery(id, part) {
         <div class="progress hidden" id="prog"><i></i></div>
         <input type="file" id="file" multiple accept="${setTab === 'video' ? VIDEO_ACCEPT : 'image/*,' + VIDEO_ACCEPT}" hidden>
       </div>
+      <div class="offer hidden" id="upNote" style="background:#fdf3e6;margin-top:12px"></div>
       <div class="sortbar">
         <span>照片顺序</span>
         <div class="seg" id="sortSeg"><button data-v="taken">按拍摄时间</button><button data-v="filename">按文件名</button><button data-v="manual">手动</button></div>
@@ -674,7 +677,7 @@ async function renderGallery(id, part) {
           ${[['allow_view', '打开相册看照片'], ['allow_select', '选片'], ['allow_download_retouched', '下载精修成片'], ['allow_download_original', '下载原片'], ['allow_download_video', '下载影片']].map(([k, t]) => `<label><input type="checkbox" name="${k}" ${g[k] ? 'checked' : ''}> ${t}</label>`).join('')}
         </div>
         <div class="row between">
-          <button class="btn solid">保存设置</button>
+          <span class="row"><button class="btn solid">保存设置</button><span class="badge warn hidden" id="setDirty">有修改还没保存</span></span>
           <span class="row"><button type="button" class="btn small" id="archGallery">${g.archived_at ? '取消归档' : '归档'}</button><button type="button" class="btn danger small" id="delGallery">删除相册</button></span>
         </div>
       </form>
@@ -730,7 +733,11 @@ async function renderGallery(id, part) {
   }
   const run = async (method, url, body, msg) => { try { await api(method, url, body); toast(msg); renderGallery(id); } catch (e) { toast(e.message); } };
   $('favBox').querySelectorAll('[data-sel]').forEach((b) => b.onclick = () => run('POST', `/api/admin/galleries/${id}/selection/${b.dataset.sel}`, {}, { lock: '名单已确认', unlock: '已解锁，客户可以修改', refuse: '已处理' }[b.dataset.sel]));
-  if ($('deliver')) $('deliver').onclick = () => run('POST', `/api/admin/galleries/${id}/delivered`, { on: !g.delivered_at }, g.delivered_at ? '已改回未交付' : '已标记全部交付');
+  if ($('deliver')) $('deliver').onclick = () => {
+    const miss = favs.filter((f) => !done.has(f.photo_id)).map((f) => f.photo.filename);
+    if (!g.delivered_at && miss.length && !confirm(`客户选的照片里，还有 ${miss.length} 张没有成片：\n${miss.slice(0, 10).join('\n')}${miss.length > 10 ? '\n…' : ''}\n\n还是要标记全部交付吗？`)) return;
+    run('POST', `/api/admin/galleries/${id}/delivered`, { on: !g.delivered_at }, g.delivered_at ? '已改回未交付' : '已标记全部交付');
+  };
 
   // 精修微调
   if ($('revBox')) renderRevisions(g);
@@ -828,20 +835,32 @@ async function renderGallery(id, part) {
   file.onchange = () => uploadFiles(id, [...file.files]);
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
-  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); uploadFiles(id, [...e.dataTransfer.files].filter((f) => isVideo(f) || f.type.startsWith('image/') || /\.(jpe?g|png|tiff?|webp|gif)$/i.test(f.name))); };
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); uploadFiles(id, [...e.dataTransfer.files]); };
+  paintUpNote(id);
   renderVideos(id, D.videos);
 
   // 设置
+  // 还没保存的修改先记着：切换标签、上传、换封面都会重画这一页，不能把写到一半的内容弄丢
+  const form = $('settings'), fields = [...form.elements].filter((el) => el.name), val = (el) => (el.type === 'checkbox' ? el.checked : el.value), kept = drafts.get(id) || {};
+  const was = new Map(fields.map((el) => [el.name, val(el)]));
+  for (const el of fields) if (el.name in kept) { if (el.type === 'checkbox') el.checked = kept[el.name]; else el.value = kept[el.name]; }
+  const keep = () => {
+    const d = Object.fromEntries(fields.filter((el) => val(el) !== was.get(el.name)).map((el) => [el.name, val(el)])), n = Object.keys(d).length;
+    if (n) drafts.set(id, d); else drafts.delete(id);
+    $('setDirty').classList.toggle('hidden', !n);
+    (drafts.size ? addEventListener : removeEventListener)('beforeunload', leaving);
+  };
+  form.oninput = keep; keep();
   $('settings').onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target));
     body.select_limit = +body.select_limit || 0; for (const k of ['allow_view', 'allow_select', 'allow_download_retouched', 'allow_download_original', 'allow_download_video']) body[k] = e.target[k].checked ? 1 : 0;
     try { await api('PATCH', '/api/admin/galleries/' + id, body); } catch (err) { return toast(err.message); }
-    toast('已保存'); renderGallery(id);
+    drafts.delete(id); toast('已保存'); renderGallery(id);
   };
   $('delGallery').onclick = async () => {
     if (!confirm(`删除相册「${g.title}」？\n客户的链接会马上打不开。相册会放进回收站 30 天，期间可以恢复。`)) return;
-    await api('DELETE', '/api/admin/galleries/' + id); toast('已放进回收站'); location.hash = '';
+    await api('DELETE', '/api/admin/galleries/' + id); drafts.delete(id); toast('已放进回收站'); location.hash = '';
   };
   $('archGallery').onclick = async () => { await api('POST', `/api/admin/galleries/${id}/archive`, { on: !g.archived_at }); toast(g.archived_at ? '已取消归档' : '已归档，客户的链接照常能用'); renderGallery(id);
   };
@@ -1240,15 +1259,30 @@ function renderVideos(id, list) {
   if (list.some((j) => j.status === 'processing')) vpoll = setTimeout(refreshVideos, 3000, id);
 }
 
-let uploading = false;
+let uploading = false, upNote = null;
+const PHOTO = /\.(jpe?g|png|tiff?|webp|gif)$/i;
+// 上传结果留在页面上，直到按「知道了」：哪些不是照片、哪些没传成功
+function paintUpNote(id) {
+  const box = $('upNote'), n = upNote?.id === id ? upNote : null;
+  box.classList.toggle('hidden', !n); if (!n) return;
+  const names = (l) => esc(l.slice(0, 8).join('、')) + (l.length > 8 ? '…' : '');
+  box.innerHTML = `<span>${[n.skipped.length ? `<b>${n.skipped.length} 个文件没有上传</b>，因为不是 JPG、PNG、TIFF、WebP 或 GIF（RAW 请先导出成 JPG）：${names(n.skipped)}` : '', n.failed.length ? `<b>${n.failed.length} 张上传失败</b>：${names(n.failed.map((x) => `${x.f.name}（${x.why}）`))}` : ''].filter(Boolean).join('<br>')}</span>
+    ${n.failed.length ? '<button class="btn small solid" id="upRetry">重试失败的照片</button>' : ''}<button class="btn small ghost" id="upOk">知道了</button>`;
+  $('upOk').onclick = () => { upNote = null; paintUpNote(id); };
+  if ($('upRetry')) $('upRetry').onclick = () => { setTab = n.set; curFolder = n.folder; uploadFiles(id, n.failed.map((x) => x.f)); };
+}
 async function uploadFiles(id, files) {
+  if (uploading && !files.every(isVideo)) return toast('上一批还在上传，请等它传完再加');
+  const skipped = files.filter((f) => !isVideo(f) && !PHOTO.test(f.name)).map((f) => f.name);
+  files = files.filter((f) => isVideo(f) || PHOTO.test(f.name));
+  if (skipped.length) { upNote = { id, set: setTab, folder: curFolder, skipped, failed: [] }; paintUpNote(id); }
   const films = files.filter(isVideo);
   if (films.length) uploadVideos(id, films);
   files = files.filter((f) => !isVideo(f));
   if (files.length && (setTab === 'video' || films.length)) return toast('照片和影片请分开上传：照片放「原片」或「精修」');
   if (!files.length || uploading) return;
   uploading = true;
-  const set = setTab, total = files.length;
+  const set = setTab, folder = curFolder, total = files.length;
   const folderParam = set === 'original' && typeof curFolder === 'number' ? `&folder=${curFolder}` : '';
   let done = 0, same = 0, failed = [];
   const prog = $('prog'), text = $('dropText');
@@ -1264,15 +1298,16 @@ async function uploadFiles(id, files) {
       try {
         const r = await fetch(`/api/admin/galleries/${id}/photos?set=${set}${folderParam}`, { method: 'POST', body: fd });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) failed.push(f.name + '：' + (T(d.error) || r.status)); else if (d.unchanged) same++;
-      } catch (e) { failed.push(f.name + '：网络错误'); }
+        if (!r.ok) failed.push({ f, why: T(d.error) || r.status }); else if (d.unchanged) same++;
+      } catch (e) { failed.push({ f, why: '网络错误' }); }
       done++; update();
     }
   };
   await Promise.all([worker(), worker(), worker()]);
   removeEventListener('beforeunload', block);
   uploading = false;
-  if (failed.length) alert(`${failed.length} 张上传失败：\n` + failed.join('\n'));
+  upNote = failed.length || skipped.length ? { id, set, folder, skipped, failed } : null;
+  if (failed.length) toast(`${total - failed.length} 张上传完成，${failed.length} 张失败`);
   else toast(`${total} 张照片上传完成${same ? `，其中 ${same} 张和原来一样，没有更新` : ''}`);
   renderGallery(id);
 }

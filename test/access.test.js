@@ -85,3 +85,23 @@ test('关闭选片后不能选', async () => {
   await s.admin.patch('/api/admin/galleries/' + g.id, { allow_select: 0 });
   assert.equal((await s.client().put(`/api/g/${t}/favorites/${p}`)).status, 403);
 });
+test('链接预览：有名字和封面，特殊字符不会变成代码；失效的链接什么都不透露', async () => {
+  const g = await gallery(s, { title: '<b>"A" & B</b>', password: '8888' }), t = await g.token(), c = s.client();
+  const page = async () => (await c.get('/g/' + t, { 'x-forwarded-proto': 'https' })).buf.toString();
+  assert.ok(!(await page()).includes('og:image'), '还没有照片就没有图');
+  assert.equal((await c.get(`/g/${t}/cover.jpg`)).status, 404);
+  const p = await addPhoto(s, g.id, 'a.jpg'), html = await page();
+  assert.ok(html.includes('<title>&#60;b&#62;&#34;A&#34; &#38; B&#60;/b&#62;</title>') && !html.includes('<b>"A"'));
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  const url = /og:image" content="([^"]+)"/.exec(html)[1];
+  assert.ok(url.startsWith('https://') && url.includes(`/g/${t}/cover.jpg`));
+  // WhatsApp 不会登录，也没有密码
+  const img = await c.get(new URL(url).pathname), meta = await require('sharp')(img.buf).metadata();
+  assert.equal(img.status, 200); assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', 1200, 630]); assert.ok(img.buf.length < 300e3);
+  assert.equal((await c.get(`/i/${t}/${p}/full`)).status, 403, '原图还是要密码');
+  await s.admin.post(`/api/admin/galleries/${g.id}/link`, { action: 'revoke' });
+  const off = await page();
+  assert.ok(off.includes('<title>Gallery</title>') && !off.includes('property="og:') && !off.includes('&#38; B'));
+  assert.equal((await c.get(`/g/${t}/cover.jpg`)).status, 410);
+  assert.ok((await c.get('/g/nope')).buf.toString().includes('<title>Gallery</title>'));
+});
