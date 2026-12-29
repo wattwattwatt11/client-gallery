@@ -1,0 +1,26 @@
+Sample photos on the home page.
+All from StockSnap.io, released under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Cropped and resized. Credit is not required, but thank you to the photographers:
+
+hero.webp     "People Girl" by Chirobocea Nicu  https://stocksnap.io/photo/people-girl-O0XSTF5R0Y
+phone1.webp   "Bouquet Flowers" by Freestocks.org  https://stocksnap.io/photo/bouquet-flowers-AHMW06F5B5
+phone2.webp   "Woman Girl" by Sweet Ice Cream Photography  https://stocksnap.io/photo/woman-girl-POC1RHD3VT
+phone3.webp   "Bride Groom" by Tom Pumford  https://stocksnap.io/photo/bride-groom-DTKNL1GBYT
+phone4.webp   "Flower Pink" by Chuttersnap  https://stocksnap.io/photo/flower-pink-1MVOGI709K
+phone5.webp   "Wedding Couple" by Jeremy Wong  https://stocksnap.io/photo/wedding-couple-YJHZWANTEG
+phone6.webp   "Wedding Marriage" by Brooke Cagle  https://stocksnap.io/photo/wedding-marriage-AWWAO1EU0V
+note1.webp    "Couple Love" by Vladimir Kudinov  https://stocksnap.io/photo/couple-love-FP4R72OQII
+note2.webp    "Wedding Couple" by Drew Coffman  https://stocksnap.io/photo/wedding-couple-2BJEGE3LJ4
+cover.webp    "Bouquet Flower" by Jose Alfredo Lerma Contreras  https://stocksnap.io/photo/bouquet-flower-J3W0HHWGDV
+album1.webp   "Wedding Couple" by Jeremy Wong  https://stocksnap.io/photo/wedding-couple-YJHZWANTEG
+album2.webp   "Wedding Marriage" by Brooke Cagle  https://stocksnap.io/photo/wedding-marriage-AWWAO1EU0V
+album3.webp   "Wedding Couple" by Drew Coffman  https://stocksnap.io/photo/wedding-couple-2BJEGE3LJ4
+album4.webp   "Bride Groom" by Tom Pumford  https://stocksnap.io/photo/bride-groom-DTKNL1GBYT
+album5.webp   "Flower Pink" by Chuttersnap  https://stocksnap.io/photo/flower-pink-1MVOGI709K
+album6.webp   "Woman Girl" by Sweet Ice Cream Photography  https://stocksnap.io/photo/woman-girl-POC1RHD3VT
+album7.webp   "Bouquet Flowers" by Freestocks.org  https://stocksnap.io/photo/bouquet-flowers-AHMW06F5B5
+album8.webp   "Wedding Flowers" by Beauty and Fashion  https://stocksnap.io/photo/wedding-flowers-GJQGLWOMOY
+album9.webp   "Weddingdress Bride" by Tom Pumford  https://stocksnap.io/photo/weddingdress-bride-UIG1GFIPTO
+album10.webp  "Bride Wedding" by Scott Webb  https://stocksnap.io/photo/bride-wedding-121CFQQ5ZM
+album11.webp  "People Woman" by freestockpro.com  https://stocksnap.io/photo/people-woman-WNWIE8JMW3
+album12.webp  "Couple Walking" by Chirobocea Nicu  https://stocksnap.io/photo/couple-walking-6YM99A9A8U

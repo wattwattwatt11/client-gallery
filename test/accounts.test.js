@@ -168,7 +168,8 @@ test('示范相册：谁都能看，但改不了；只能指定站长自己、�
   const p = await addPhoto(s, o.id, 'demo.jpg');
   for (const x of [locked, other]) assert.equal((await s.admin.put('/api/platform', { demo: s.base + '/g/' + x.t })).status, 400);
   assert.equal((await s.admin.put('/api/platform', { demo: s.base + '/g/' + o.t })).status, 200);
-  const c = s.client(), home = (await c.get('/')).buf.toString(); assert.ok(home.includes(`/i/${o.t}/${p}/web`)); assert.ok(!home.includes('demo.jpg'));
+  const c = s.client(), home = (await c.get('/')).buf.toString(); assert.ok(home.includes(`/i/${o.t}/${p}/web`)); assert.ok(!home.includes('/samples/')); // 指定了示范相册就不用内建照片
+  assert.ok(!home.includes('demo.jpg'));
   assert.equal((await c.put(`/api/g/${o.t}/favorites/${p}`)).status, 403); assert.equal((await c.post(`/api/g/${o.t}/submit`)).status, 403); assert.equal((await c.get('/api/g/' + o.t)).status, 200); assert.equal((await c.post(`/api/g/${o.t}/view/${p}`)).status, 204);
 });
 test('恶意内容：可选张数、日期只收正确格式；页面不允许执行外来脚本', async () => {
@@ -186,4 +187,13 @@ test('公开页面中英文都齐，注册表单的错误都有英文', async ()
     const r = await s.client().get(u + '?lang=en'); assert.equal(r.status, 200, u); assert.ok(!/[\u4e00-\u9fff]/.test(r.buf.toString().replace('>中文<', '><')), u);
     assert.match((await s.client().get(u, { 'accept-language': 'zh-CN,zh' })).buf.toString(), /<html lang="zh-CN">/);
   }
+});
+
+test('没有示范相册时，首页用内建照片：都打得开，也都写了出处', () => {
+  const site = require('../lib/site.js'), dir = path.join(__dirname, '../public/samples');
+  const html = site.render('home', { lang: 'zh', open: true, seats: 5, quota_gb: 5, site_name: 'X', photos: [], path: '/' });
+  const used = [...html.matchAll(/src="\/samples\/([\w]+\.webp)\?v=[0-9a-f]{8}"/g)].map((m) => m[1]);
+  assert.equal(used.length, 22); assert.equal((html.match(/<img /g) || []).length, 22);
+  const credits = fs.readFileSync(path.join(dir, 'CREDITS.txt'), 'utf8');
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.webp'))) assert.ok(used.includes(f) && credits.includes(f), f);
 });
