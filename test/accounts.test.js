@@ -200,6 +200,7 @@ test('没有示范相册时，首页用内建照片：每张都打得开、都�
     for (const f of new Set(used)) assert.ok(credits.includes(f), f);
     for (const [, id] of html.matchAll(/href="#([\w-]+)"/g)) assert.ok(html.includes(`id="${id}"`), id); // 图标和页内链接都指得到
     assert.equal(html.match(/<h1>/g).length, 1); assert.equal(html.match(/name="look"/g).length, 3);
+    assert.ok(!/[，。、；！？][\u4e00-\u9fffA-Za-z&]/.test(html.split('<main>')[1].split('</main>')[0])); // Safari 要靠标点后面的 <wbr> 才会在对的地方换行
   }
   // 站长指定的相册不管几张都排得出来，不会混进内建照片
   for (const [n, wide] of [[1, 960], [5, 960], [18, 960], [4, 2400], [3, 500]]) {

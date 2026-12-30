@@ -10,7 +10,8 @@ test('旧数据升级：原链接、原密码、下载设置继续有效；退�
   try {
     let s = await start({ script }); const dir = s.dir;
     const mk = async (o) => (await s.admin.post('/api/admin/galleries', { title: 'Old', ...o })).json.id;
-    const locked = await mk({ password: '0520' }), open = await mk({});
+    const PW = 'old-0520'; // 不能只用 0520：时间「…:05」后面紧接「2026」时会碰巧出现
+    const locked = await mk({ password: PW }), open = await mk({});
     const p = await addPhoto(s, open, 'a.jpg'); await s.admin.patch('/api/admin/galleries/' + open, { allow_download: 0 });
     await s.client().put(`/api/g/${open}/favorites/${p}`, { note: '旧备注' });
     await s.stop();
@@ -19,11 +20,11 @@ test('旧数据升级：原链接、原密码、下载设置继续有效；退�
     const r = (await c.get('/api/g/' + open)).json;
     assert.equal(r.favorites[0].note, '旧备注'); assert.equal(r.gallery.can.original, false); assert.equal(r.gallery.expires_at, null);
     assert.equal((await c.get('/api/g/' + locked)).status, 403);
-    assert.equal((await c.post(`/api/g/${locked}/auth`, { password: '0520' })).status, 200);
+    assert.equal((await c.post(`/api/g/${locked}/auth`, { password: PW })).status, 200);
     assert.equal((await c.get('/api/g/' + locked)).status, 200);
     await s.stop();
     s = await start({ dir }); await s.stop(); // 再启动一次，迁移不重复执行
-    for (const f of ['gallery.db', 'gallery.db-wal']) if (fs.existsSync(path.join(dir, f))) assert.ok(!fs.readFileSync(path.join(dir, f)).includes('0520'), f + ' 里不能有明文密码');
+    for (const f of ['gallery.db', 'gallery.db-wal']) if (fs.existsSync(path.join(dir, f))) assert.ok(!fs.readFileSync(path.join(dir, f)).includes(PW), f + ' 里不能有明文密码');
     s = await start({ dir, script });
     assert.equal((await s.client().get('/api/g/' + locked)).status, 403, '退回旧版后仍然锁住');
     assert.equal((await s.client().get('/api/g/' + open)).json.favorites[0].note, '旧备注');

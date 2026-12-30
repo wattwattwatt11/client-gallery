@@ -11,7 +11,7 @@ html:has(.site) { background: #fff; scroll-padding-top: 52px; }
 .site h2 { font-size: clamp(36px, 4.8vw, 60px); line-height: 1.1; letter-spacing: -.014em; }
 .site:lang(zh) h1 { font-size: clamp(54px, 7vw, 92px); line-height: 1.12; letter-spacing: 0; }
 .site:lang(zh) h2 { font-size: clamp(36px, 4.6vw, 58px); line-height: 1.18; letter-spacing: 0; }
-.site:lang(zh) :is(h1, h2, h3, p) { word-break: keep-all; overflow-wrap: anywhere; } .site:lang(zh) .legal p { word-break: normal; } /* 只在标点后换行，不拆开词；条款的长段落照常 */
+.p-home:lang(zh) :is(h1, h2, h3, p) { word-break: keep-all; overflow-wrap: anywhere; } /* 只在标点后换行，不拆开词；lib/home.js 在标点后面加了 <wbr> */
 h1 i, h2 i, h3 i { font-style: normal; } .c { margin-right: -.18em; } .e { margin-right: -.5em; }
 .wrap { width: min(1120px, 100% - 48px); margin: 0 auto; }
 .lead { font-size: clamp(19px, 1.9vw, 24px); line-height: 1.42; font-weight: 500; color: var(--muted); }
@@ -25,7 +25,7 @@ h1 i, h2 i, h3 i { font-style: normal; } .c { margin-right: -.18em; } .e { margi
 .more::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 2px 1px 6px; border: solid currentColor; border-width: 1.6px 1.6px 0 0; transform: rotate(45deg) scale(.9); }
 
 /* 顶栏 */
-.nav { position: sticky; top: 0; z-index: 20; background: rgba(255, 255, 255, .82); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 1px 0 rgba(0, 0, 0, .07); }
+.nav { position: sticky; top: 0; z-index: 20; background: rgba(255, 255, 255, .88); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 1px 0 rgba(0, 0, 0, .07); }
 .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 52px; }
 .nav .logo { font-size: 19px; font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav nav { display: flex; align-items: center; gap: 26px; font-size: 13px; white-space: nowrap; }
@@ -176,7 +176,7 @@ h1 i, h2 i, h3 i { font-style: normal; } .c { margin-right: -.18em; } .e { margi
   .bits ul { gap: 34px 24px; } .bits h3 { font-size: 17px; } .price dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 40px 0; } .price dt { font-size: 26px; } .price dd { font-size: 14px; } .faq summary { font-size: 18px; padding: 20px 40px 20px 0; } .faq details p { padding: 0 20px 24px 0; }
   .foot .wrap { flex-direction: column; } .box { padding: 56px 0 90px; } .legal { padding: 48px 0 90px; } .site .box h1, .site .legal h1 { font-size: 32px; }
 }
-@media (max-width: 350px) { .wrap { width: calc(100% - 28px); } .nav .logo { font-size: 15px; } .nav nav { gap: 11px; font-size: 12px; } .nav .btn { padding: 5px 10px; font-size: 12px; } }
+@media (max-width: 350px) { .wrap { width: calc(100% - 28px); } .site:lang(zh) h2 { font-size: 32px; } .nav .logo { font-size: 15px; } .nav nav { gap: 11px; font-size: 12px; } .nav .btn { padding: 5px 10px; font-size: 12px; } }
 @media (prefers-reduced-motion: no-preference) {
   html:has(.site) { scroll-behavior: smooth; }
   .hero .wrap > *, .stage { animation: up 1s cubic-bezier(.2, .7, .2, 1) both; } .lead { animation-delay: .08s; } .hero .cta { animation-delay: .16s; } .hero .note { animation-delay: .22s; } .stage { animation-delay: .3s; }
