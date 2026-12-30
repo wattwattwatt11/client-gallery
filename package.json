@@ -1,6 +1,6 @@
 {
   "name": "photo-gallery",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "description": "Self-hosted client photo gallery for photographers: proofing, delivery, downloads and visit stats",
   "license": "AGPL-3.0-only",
   "main": "server.js",

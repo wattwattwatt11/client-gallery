@@ -16,7 +16,7 @@ function keys() {
   const server = noComments(read('server.js')), client = server.slice(server.indexOf('function publicGallery'));
   const parts = [client, server.slice(server.indexOf('function resolveLink'), server.indexOf('// 每一组照片') > 0 ? server.indexOf('// 每一组照片') : server.indexOf('const canDownload')), read('lib/access.js').match(/function linkProblem[\s\S]*?\n}/)[0]];
   for (const p of parts) for (const m of p.matchAll(/(?:error|message): ([^\n]*)/g)) strings(m[1]).forEach((x) => out.add(x));
-  for (const x of ['密码不正确，还可以试 {n} 次', '已更新到第 {n} 版', '客户已确认', '服务器空间暂时不足，请稍后再试或联系摄影师', '精修成片', '调色原片', '精修成片 + 调色原片', '客户选片', '下载链接已过期，请回到相册重新下载', '照片有更新，请回到相册重新下载', '没有下载权限']) out.add(x);
+  for (const x of ['已更新到第 {n} 版', '客户已确认', '服务器空间暂时不足，请稍后再试或联系摄影师', '精修成片', '调色原片', '精修成片 + 调色原片', '客户选片', '下载链接已过期，请回到相册重新下载', '照片有更新，请回到相册重新下载', '没有下载权限']) out.add(x);
   return [...out].filter((x) => CJK.test(x));
 }
 test('客户页面的中文都有英文', () => {

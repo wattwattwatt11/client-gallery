@@ -1099,12 +1099,15 @@ function publicGallery(req, g) {
 app.post('/api/g/:gid/auth', loadClient, async (req, res) => {
   const g = req.gallery;
   if (!g.password_hash) return res.json({ ok: true });
-  const t = limits.begin(req, 'g:' + g.id, 60);
-  if (t.blocked) { audit(req, g.id, 'auth_blocked'); return res.status(429).json({ error: '输错太多次，请 15 分钟后再试' }); }
+  // 客户打错几次都能马上再试；一分钟内错满 30 次的是机器，才挡一下
+  const t = limits.begin(req, 'g:' + g.id, { perMinute: 30 });
+  // 有人乱猜时，15 分钟内最多记 5 笔，不会把操作记录塞满
+  const note = (action) => { if (q("SELECT COUNT(*) AS n FROM audit WHERE gallery_id = ? AND action = ? AND created_at > datetime('now', '-15 minutes')").get(g.id, action).n < 5) audit(req, g.id, action); };
+  if (t.blocked) { note('auth_blocked'); return res.status(429).json({ error: '试得太快了，请等一下再试' }); }
   if (typeof req.body.password !== 'string' || !await access.verifyPassword(req.body.password.trim(), g.password_hash)) {
-    audit(req, g.id, 'auth_fail');
+    note('auth_fail');
     await t.fail();
-    return res.status(401).json({ error: t.left > 0 ? `密码不正确，还可以试 ${t.left} 次` : '密码不正确，请 15 分钟后再试' });
+    return res.status(401).json({ error: '密码不正确，请再试一次' });
   }
   t.ok();
   // 旧版本设的密码只有哈希：客户输对了，就补上加密的那一份

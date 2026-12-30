@@ -1,5 +1,5 @@
 const { test, before, after } = require('node:test');
-const assert = require('node:assert/strict');
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { start, addPhoto, gallery } = require('./helper');
 let s; before(async () => { s = await start(); }); after(() => s.stop());
 
@@ -34,19 +34,35 @@ test('关闭下载后手动访问地址也拿不到文件；原片和精修分�
   assert.equal((await c.get(`/i/${t}/${o}/full`)).status, 403);
   assert.equal((await c.get(`/i/${t}/${r}/full`)).status, 200);
 });
-test('密码：不返回明文，输错 5 次锁住，别的来源不受影响', async () => {
+test('密码：不返回明文；客户打错很多次也不会被锁，只挡机器乱猜', async () => {
   const g = await gallery(s, { password: '123456' }), t = await g.token(), c = s.client('2.2.2.2');
+  const go = (who, password) => who.post(`/api/g/${t}/auth`, { password });
   const detail = await s.admin.get('/api/admin/galleries/' + g.id);
   for (const body of [detail.buf, (await s.admin.get('/api/admin/galleries')).buf, (await c.get('/api/g/' + t)).buf]) assert.doesNotMatch(body.toString(), /123456|scrypt|password_hash|locked-/);
   assert.equal((await c.get('/api/g/' + t)).status, 403);
-  const tries = await Promise.all(Array.from({ length: 8 }, () => c.post(`/api/g/${t}/auth`, { password: 'bad' })));
-  assert.equal(tries.filter((r) => r.status === 401).length, 5);
-  assert.equal((await c.post(`/api/g/${t}/auth`, { password: '123456' })).status, 429);
+  // 连错 20 次，每次都是同一句话，不倒数；接着打对就能进去
+  const wrong = await Promise.all(Array.from({ length: 20 }, () => go(c, 'bad')));
+  assert.deepEqual([...new Set(wrong.map((r) => r.status + r.json.error))], ['401密码不正确，请再试一次']);
+  assert.equal((await go(c, '123456')).status, 200);
+  assert.equal((await c.get('/api/g/' + t)).status, 200);
+  // 机器：同一来源一分钟内只核对 30 次；别人照常进得去；一分钟后就恢复
+  const bot = s.client('4.4.4.4'), many = (await Promise.all(Array.from({ length: 45 }, (_, n) => go(bot, 'bot' + n)))).map((r) => r.status);
+  assert.deepEqual([many.filter((x) => x === 401).length, many.filter((x) => x === 429).length], [30, 15]);
   const d = s.client('3.3.3.3');
-  assert.equal((await d.post(`/api/g/${t}/auth`, { password: '123456' })).status, 200);
-  assert.equal((await d.get('/api/g/' + t)).status, 200);
+  assert.equal((await go(d, '123456')).status, 200);
+  const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(s.dir + '/gallery.db'); db.exec('PRAGMA busy_timeout = 2000');
+  db.prepare("UPDATE auth_attempts SET created_at = datetime('now', '-61 seconds') WHERE scope = ?").run('g:' + g.id);
+  assert.equal((await go(bot, '123456')).status, 200, '过了一分钟就能再试');
+  // 有人乱猜时，操作记录每种最多 5 笔
+  const n = (a) => db.prepare('SELECT COUNT(*) AS n FROM audit WHERE gallery_id = ? AND action = ?').get(g.id, a).n;
+  assert.deepEqual([n('auth_fail'), n('auth_blocked')], [5, 5]); db.close();
   await s.admin.post(`/api/admin/galleries/${g.id}/password`, { password: 'newpass' });
   assert.equal((await d.get('/api/g/' + t)).status, 403, '重设密码后旧登录失效');
+});
+test('密码页：打的字看不到，有小眼睛可以看', () => {
+  const page = fs.readFileSync(path.join(__dirname, '../public/gallery.html'), 'utf8');
+  assert.match(page, /<input type="password" id="pwInput"/);
+  assert.match(page, /<button type="button" id="pwEye" aria-label="显示密码"/);
 });
 test('新相册默认 90 天有效；过期后无权限', async () => {
   const g = await gallery(s), row = (await s.admin.get('/api/admin/galleries/' + g.id)).json.gallery;

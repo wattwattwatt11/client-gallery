@@ -14,11 +14,20 @@
   #pw form { position: relative; text-align: center; color: #fff; padding: 24px; width: 100%; max-width: 380px; }
   #pw h1 { font-family: var(--serif); font-weight: 300; font-size: 44px; margin: 0 0 6px; letter-spacing: .02em; }
   #pw p { opacity: .8; font-size: 13px; letter-spacing: .15em; margin: 0 0 32px; }
-  #pw input { width: 100%; padding: 14px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.5); color: #fff; text-align: center; letter-spacing: .2em; outline: none; margin-bottom: 12px; }
-  #pw input::placeholder { color: rgba(255,255,255,.6); letter-spacing: .1em; }
-  #pw .btn { border-color: #fff; color: #fff; width: 100%; padding: 14px; }
+  .pwbox { position: relative; }
+  #pw input { display: block; width: 100%; padding: 14px 48px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.5); color: #fff; text-align: center; letter-spacing: .2em; outline: none; }
+  #pwEye { position: absolute; top: 0; right: 0; bottom: 0; display: grid; place-items: center; width: 48px; padding: 0; border: 0; background: none; color: #fff; opacity: .75; cursor: pointer; } #pwEye:hover { opacity: 1; }
+  /* 浏览器自己的眼睛和钥匙图示不要，只留我们的；自动填写时不变成浅色底 */
+  #pw input::-ms-reveal { display: none; }
+  #pw input::-webkit-credentials-auto-fill-button { display: none !important; }
+  #pw input:-webkit-autofill { -webkit-text-fill-color: #fff; caret-color: #fff; transition: background-color 99999s; }
+  #pw input::placeholder { color: rgba(255,255,255,.6); letter-spacing: .1em; -webkit-text-stroke: 0; }
+  /* Safari 的圆点够大，其他浏览器的很小，描粗一点 */
+  @supports not (font: -apple-system-body) { #pw input[type=password] { -webkit-text-stroke: 3px #fff; } }
+  #pw .btn { border-color: #fff; color: #fff; width: 100%; padding: 14px; margin-top: 12px; }
   #pw .btn:hover { background: #fff; color: #111; }
-  #pw .err { color: #ffb3b3; font-size: 13px; min-height: 20px; margin-top: 10px; }
+  /* 放在输入框正下面，手机键盘弹出来也看得到 */
+  #pw .err { max-height: 0; overflow: hidden; color: #ffb3b3; font-size: 13px; line-height: 20px; transition: max-height .2s; } #pw .err:not(:empty) { max-height: 60px; padding-top: 10px; }
 
   /* 品牌与主题：--fill 是摄影师挑的主色，没挑就用墨色 */
   .btn.solid { background: var(--fill, var(--ink)); border-color: var(--fill, var(--ink)); color: var(--fill-on, #fff); }
@@ -250,9 +259,9 @@
     <div class="mk" id="pwBrand"></div>
     <h1 id="pwTitle"></h1>
     <p id="pwDate"></p>
-    <input type="text" id="pwInput" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="相册密码" placeholder="请输入相册密码" autocomplete="current-password" required>
+    <div class="pwbox"><input type="password" id="pwInput" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="相册密码" placeholder="请输入相册密码" autocomplete="one-time-code" required><button type="button" id="pwEye" aria-label="显示密码" title="显示密码"><svg class="icon"><use href="#i-eye"/></svg></button></div>
+    <div class="err" id="pwErr" role="alert"></div>
     <button class="btn" type="submit">进入相册</button>
-    <div class="err" id="pwErr"></div>
   </form>
 </div>
 
@@ -345,6 +354,8 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M2.5 12S3.48 10.17 5.3 8.46M9.16 6C10.03 5.69 10.98 5.5 12 5.5 18 5.5 21.5 12 21.5 12S20.52 13.83 18.7 15.54M14.84 18C13.97 18.31 13.02 18.5 12 18.5 6 18.5 2.5 12 2.5 12M12.3 14.99A3 3 0 0 1 9.01 11.7M11.7 9.01A3 3 0 0 1 14.99 12.3M4.5 4.5l15 15"/></symbol>
 </svg>
 
 <script src="/gallery-en.js"></script>
@@ -450,10 +461,27 @@ async function load() {
     }
   }
 }
+// 小眼睛：看看自己打了什么。按的时候光标留在输入框里，手机键盘不会收起来
+$('pwEye').onmousedown = (e) => e.preventDefault();
+$('pwEye').onclick = () => {
+  const i = $('pwInput'), show = i.type === 'password', typing = document.activeElement === i, at = [i.selectionStart, i.selectionEnd];
+  i.type = show ? 'text' : 'password';
+  if (typing) i.setSelectionRange(...at);
+  $('pwEye').querySelector('use').setAttribute('href', show ? '#i-eyeoff' : '#i-eye');
+  $('pwEye').title = L(show ? '隐藏密码' : '显示密码'); $('pwEye').setAttribute('aria-label', $('pwEye').title);
+};
+let checking = false; // 还在核对时再按 Enter 不重复送
+$('pwInput').oninput = () => { $('pwErr').textContent = ''; };
 $('pwForm').onsubmit = async (ev) => {
   ev.preventDefault();
-  try { await api('POST', `/api/g/${gid}/auth`, { password: $('pwInput').value }); load(); }
-  catch (e) { $('pwErr').textContent = e.message; }
+  if (checking) return; checking = true;
+  try { await api('POST', `/api/g/${gid}/auth`, { password: $('pwInput').value }); await load(); }
+  catch (e) {
+    $('pwErr').textContent = e.status === 401 && $('pwInput').type === 'password' ? L('密码不正确，可以点小眼睛检查一下') : e.message;
+    $('pwInput').focus(); $('pwInput').select(); // 直接重打就会换掉
+    if (!still) $('pwInput').parentElement.animate({ transform: ['none', 'translateX(-7px)', 'translateX(6px)', 'translateX(-3px)', 'none'] }, 320); // 又错一次也看得出来
+  }
+  checking = false;
 };
 
 const byset = (s) => photos.filter((p) => p.set_name === s);
