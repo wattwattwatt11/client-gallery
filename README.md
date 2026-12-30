@@ -28,7 +28,7 @@ A self-hosted client gallery for photographers, built as a lightweight alternati
 - See which photos the client picked, with their notes
 - Revision requests on retouched photos: see each note, copy the filenames for Lightroom, start a new round
 - Copy all picked filenames in one click, then paste them into Lightroom's Library Filter (Text → Filename → Contains) to select every pick at once
-- Cover focal point, cover style, grid layout and spacing are adjustable per gallery
+- Cover focal point, cover style, grid layout and spacing are adjustable per gallery, with a live desktop and phone preview of the real client page
 - Sort by capture time (EXIF DateTimeOriginal, including sub-seconds), by filename, or by manual drag-and-drop
 - Visit statistics: daily visits and unique visitors, most-viewed photos, downloads, mobile vs desktop. Your own admin visits are excluded, and no IP addresses are stored.
 - **Access control**: per-gallery client and family links, expiry, instant revoke, hashed gallery passwords with rate limiting (an encrypted copy lets the photographer look one up later), separate download switches for originals and retouched photos

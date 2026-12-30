@@ -238,6 +238,9 @@
   /* 横着拿 iPhone 时避开刘海 */
   nav .bar, main, #lb .top, #lb .bottom { padding-left: max(var(--px, 16px), env(safe-area-inset-left)); padding-right: max(var(--px, 16px), env(safe-area-inset-right)); }
   nav .bar, main { --px: 24px; } @media (max-width: 760px) { nav .bar { --px: 16px; } main { --px: 6px; } }
+  /* 后台「相册设计」旁边的缩小预览 */
+  .in-admin { overflow: hidden; } .in-admin :is(#preview, #selbar, #revbar, #topBtn) { display: none; } .in-admin .tile img { transition: none; } .in-admin main { min-height: 100vh; }
+  @media (prefers-reduced-motion: no-preference) { .in-admin #coverImg { transition: background-position .35s ease; } }
 </style>
 </head>
 <body>
@@ -348,6 +351,9 @@
 <script>
 const gid = location.pathname.split('/').pop();
 const $ = (id) => document.getElementById(id);
+// 后台把这一页缩小放在「相册设计」旁边当实时预览；客户打开时一定是 false
+const inAdmin = !!window.frameElement;
+document.documentElement.classList.toggle('in-admin', inAdmin);
 let G, photos = [], folders = [], favs = new Map(), revs = new Map(), sugs = new Map(), marks = new Map(), msgs = new Map(), round = 0, tools = null, tab = null, filter = 'all', view = [], cur = -1;
 // 图片网址带版本号：摄影师替换同名照片后，浏览器会拿到新图
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches; // 系统设了减少动态效果：相册里的动图先不动，点开才动
@@ -378,8 +384,9 @@ function setLang(lang) {
 // ---------- 品牌与主题 ----------
 function setLook(look) {
   if (!look) return;
+  document.documentElement.removeAttribute('style'); // 换主题时先清掉上一个
   for (const [k, v] of Object.entries(look.vars)) document.documentElement.style.setProperty(k, v);
-  if (look.font_css && !$('brandFont')) document.head.append(Object.assign(document.createElement('link'), { id: 'brandFont', rel: 'stylesheet', href: look.font_css }));
+  if (look.font_css && !document.querySelector(`link[href="${look.font_css}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: look.font_css }));
 }
 const mark = (b, light) => (b.logo && (!light || b.logo_alpha) ? `<img class="${light ? 'light' : ''}" src="${esc(b.logo)}" alt="${esc(b.name || 'Logo')}">` : b.name ? `<span>${esc(b.name)}</span>` : '');
 function contacts(b) {
@@ -477,20 +484,32 @@ const topY = () => document.querySelector('main').offsetTop - document.querySele
 const goTab = (t, f = 'all') => { tab = t; filter = f; refresh(); document.querySelector('nav').scrollIntoView({ behavior: 'smooth' }); };
 const refresh = () => { renderTabs(); renderGrid(); renderSelbar(); renderDownloads(); };
 
+function renderCover() {
+  const style = G.cover_style || 'center';
+  $('heroBrand').innerHTML = mark(G.brand, ['center', 'left'].includes(style));
+  $('hero').className = 'cover-' + style;
+  atHero(); // 要在封面样式定下来之后，高度才对
+  if (G.cover_id) Object.assign($('coverImg').style, { backgroundImage: `url(/i/${gid}/${G.cover_id}/web)`, backgroundPosition: G.cover_focus || '50% 50%' });
+}
+// 后台的实时预览点了什么就叫这个：只重画真的变了的部分，其他的不会闪
+function restyle(next) {
+  const has = (...keys) => keys.some((k) => k in next && next[k] !== G[k]);
+  const theme = has('theme'), cover = has('cover_style', 'cover_focus', 'cover_id'), layout = has('grid_style', 'thumb_size', 'grid_spacing');
+  Object.assign(G, next);
+  if (theme) setLook(G.looks[G.theme]);
+  if (cover) renderCover();
+  if (layout) renderGrid();
+}
 function render() {
   document.title = G.title;
   $('preview').classList.toggle('hidden', G.role !== 'admin');
   setTitle($('title'), G.title); $('brand').textContent = G.title;
   $('subtitle').innerHTML = [G.subtitle, fmtDate(G.event_date)].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('');
-  const dark = ['center', 'left'].includes(G.cover_style || 'center');
-  $('heroBrand').innerHTML = mark(G.brand, dark);
   $('intro').classList.toggle('hidden', !G.welcome && !G.story);
   $('intro').innerHTML = (G.welcome ? `<p class="welcome">${esc(G.welcome)}</p>` : '') + (G.story ? `<div class="story">${esc(G.story)}</div>` : '') + (G.brand.signature ? `<p class="sign">— ${esc(G.brand.signature)}</p>` : '');
   renderGuide();
   $('foot').innerHTML = footer(G.brand);
-  $('hero').className = 'cover-' + (G.cover_style || 'center');
-  atHero(); // 要在封面样式定下来之后，高度才对
-  if (G.cover_id) Object.assign($('coverImg').style, { backgroundImage: `url(/i/${gid}/${G.cover_id}/web)`, backgroundPosition: G.cover_focus || '50% 50%' });
+  renderCover();
   // 已交付精修时默认先看精修，否则先看全部照片选片
   if (!tab || (!viewFor(tab).length && tab !== 'favorites')) tab = byset('retouched').length && (G.submitted_at || G.delivered_at || isGuest()) ? 'retouched' : byset('video').length && !byset('original').length ? 'video' : 'original';
   refresh();
@@ -643,7 +662,7 @@ function renderGrid() {
     const shown = style === 'justified' || films ? `${Math.round(r * H)}px` : `${Math.ceil(100 / cols)}vw`;
     return `<div class="tile ${on ? 'heart-on' : ''} ${revOn ? 'rev-on' : ''} ${markOf(p) === 'no' && filter !== 'no' ? 'out' : ''}" data-i="${i}" ${box}>
       <i style="display:block;padding-bottom:${pad}%"></i>
-      <img loading="lazy" ${p.kind === 'gif' && !still ? `src="${img(p, 'anim')}"` : `src="${img(p, 'thumb')}" srcset="${img(p, 'thumb')} ${tw}w, ${img(p, 'web')} ${ww}w" sizes="${shown}"`} alt="${esc(p.filename)}">
+      <img loading="lazy" ${inAdmin ? `src="${img(p, 'thumb')}"` : p.kind === 'gif' && !still ? `src="${img(p, 'anim')}"` : `src="${img(p, 'thumb')}" srcset="${img(p, 'thumb')} ${tw}w, ${img(p, 'web')} ${ww}w" sizes="${shown}"`} alt="${esc(p.filename)}">
       <div class="overlay"></div>${p.kind === 'video' ? `<span class="play"></span><span class="dur">${fmtDur(p.duration)}</span>` : ''}
       <span class="tags">${tags(p)}</span>
       ${pn >= 0 ? `<span class="pickn">${pn + 1}</span>` : ''}
@@ -656,6 +675,7 @@ function renderGrid() {
   };
   const block = (list) => {
     let html;
+    if (inAdmin) list = list.slice(0, 40); // 预览只看得到前面几排，照片很多也马上画好
     if (style === 'masonry') {
       // 按顺序放进当前最短的一列，保持从左到右的阅读顺序
       const columns = Array.from({ length: cols }, () => ({ h: 0, html: '' }));
@@ -1178,6 +1198,7 @@ let st; addEventListener('scroll', () => { if (st) return; st = setTimeout(() =>
 $('topBtn').onclick = () => scrollTo({ top: topY(), behavior: 'smooth' });
 
 load().then(() => {
+  if (inAdmin && G) frameElement.dispatchEvent(new Event('ready')); // 告诉后台画好了
   // 后台的「打包下载已选」按钮会带着 #download=favorites 打开这一页
   const m = /^#download=(\w+)$/.exec(location.hash);
   if (m && G?.role === 'admin') api('GET', `/api/g/${gid}/downloads`).then((l) => { const x = l.find((i) => i.scope === m[1]); if (x) { confirmDownload(x); pop($('dlDlg')); } });

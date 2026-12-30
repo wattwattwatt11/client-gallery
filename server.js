@@ -1089,7 +1089,10 @@ const suggestionsOf = (gid, actorId = null) => q(`SELECT s.photo_id, s.note, a.n
 function publicGallery(req, g) {
   const out = {};
   for (const f of ['title', 'subtitle', 'event_date', 'select_limit', 'submitted_at', 'offer_retouch', 'revision_submitted_at', 'expires_at', 'delivered_at', 'selection_locked_at', 'change_requested_at', 'welcome', 'story', ...Object.keys(DESIGN)]) out[f] = g[f];
-  return { ...out, look: brandOf(g.account_id).look(g), brand: brandOf(g.account_id).view(g), role: req.actor.role, actor_name: req.actor.name, has_password: !!g.password_hash,
+  const brand = brandOf(g.account_id);
+  return { ...out, look: brand.look(g), brand: brand.view(g), role: req.actor.role, actor_name: req.actor.name, has_password: !!g.password_hash,
+    // 后台「相册设计」的实时预览：四种主题先给齐，点了马上换
+    ...(isAdmin(req) ? { looks: Object.fromEntries(DESIGN.theme.values.map((theme) => [theme, brand.look({ ...g, theme })])) } : {}),
     can: { select: !!g.offer_retouch && (!!g.allow_select || isAdmin(req)), original: canDownload(req, g, 'original'), retouched: canDownload(req, g, 'retouched'), video: canDownload(req, g, 'video') } };
 }
 

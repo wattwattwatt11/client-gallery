@@ -62,3 +62,25 @@ test('英文相册的 ZIP 用英文名字', async () => {
   for (let i = 0; i < 100 && j.status === 'preparing'; i++) { await new Promise((r) => setTimeout(r, 50)); j = (await c.get(`/api/g/${t}/downloads/${j.id}`)).json; }
   const z = await c.get(`/api/g/${t}/downloads/${j.id}/0`); assert.match(z.headers.get('content-disposition'), /Jason - Originals\.zip/); assert.ok(z.buf.includes('02_Originals/a.jpg'));
 });
+test('后台的实时预览：四种主题的外观先给齐，和真的换过去一样；客户拿不到', async () => {
+  await s.admin.put('/api/admin/brand', { theme: 'modern', accent: '#8a5a14' });
+  const g = await gallery(s), mine = async () => (await s.admin.get('/api/g/' + g.id)).json.gallery;
+  const { looks } = await mine();
+  assert.deepEqual(Object.keys(looks), ['auto', 'classic', 'modern', 'editorial']);
+  for (const theme of Object.keys(looks)) {
+    await s.admin.patch('/api/admin/galleries/' + g.id, { theme });
+    assert.deepEqual((await mine()).look, looks[theme], theme);
+  }
+  assert.equal((await s.client().get('/api/g/' + await g.token())).json.gallery.looks, undefined);
+  // 在后台预览不算客户来看过
+  await s.admin.get('/g/' + g.id); await mine();
+  const seen = (await s.admin.get(`/api/admin/galleries/${g.id}/stats`)).json;
+  assert.equal(JSON.stringify(seen).match(/"visits":(\d+)/)?.[1], '1', '只有上面那位客户');
+});
+test('后台每个设计选项，实时预览都会跟着变', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8'), admin = read('admin.html'), page = read('gallery.html');
+  const fields = [...admin.matchAll(/data-field="(\w+)"/g)].map((m) => m[1]).filter((f) => f !== 'lang'); // 语言是整页重新载入
+  const sent = /const look = \(\) => .*?\[(.*?)\]/.exec(admin)[1], redraw = page.slice(page.indexOf('function restyle'), page.indexOf('function render()'));
+  assert.ok(fields.length >= 5);
+  for (const f of [...fields, 'cover_focus']) { assert.ok(sent.includes(`'${f}'`), '后台没有送 ' + f); assert.ok(redraw.includes(`'${f}'`), '客户页面没有重画 ' + f); }
+});
