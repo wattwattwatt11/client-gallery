@@ -4,309 +4,342 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>相册后台</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 <style>
-  header.top { border-bottom: 1px solid var(--line); background: var(--surface); }
-  header.top .bar { max-width: 1280px; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  header.top h1 { font-family: var(--serif); font-weight: 400; font-size: 26px; margin: 0; cursor: pointer; }
-  .wrap { max-width: 1280px; margin: 0 auto; padding: 32px 24px 80px; }
-  h2 { font-family: var(--serif); font-weight: 400; font-size: 32px; margin: 0 0 4px; }
-  h3 { font-size: 13px; letter-spacing: .12em; color: var(--muted); font-weight: 500; margin: 0 0 14px; text-transform: uppercase; }
-  .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .between { justify-content: space-between; }
-  .muted { color: var(--muted); font-size: 13px; }
+  /* 和首页同一套：白底、系统字体、黑灰白加一个蓝。尺寸跟着 site.css 走 */
+  :root {
+    --bg: #fff; --surface: #fff; --paper: #f5f5f7; --ink: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --hair: #e8e8ed;
+    --blue: #0071e3; --link: #06c; --warn: #b64400; --good: #00740f; --bad: #d70015;
+    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%236e6e73' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4.2 4 3.8 4-3.8'/%3E%3C/svg%3E");
+  }
+  body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; font-size: 15px; line-height: 1.5; }
+  body:lang(en) { letter-spacing: -.01em; }
+  h1, h2, h3, p, dl, dd { margin: 0; } h1, h2, h3 { font-weight: 600; text-wrap: balance; } p { text-wrap: pretty; }
+  h1 { font-size: clamp(34px, 4.4vw, 48px); line-height: 1.12; } h2 { font-size: 28px; line-height: 1.2; } h3 { font-size: 19px; line-height: 1.3; }
+  h1:lang(en), h2:lang(en) { letter-spacing: -.015em; }
+  b { font-weight: 600; } a:not(.btn) { color: var(--link); text-decoration: none; } a:not(.btn, .logo, .todo):hover { text-decoration: underline; text-underline-offset: 3px; }
+  :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible { outline: 3px solid rgba(0, 113, 227, .5); outline-offset: 2px; }
+  .wrap { width: min(1120px, 100% - 48px); margin: 0 auto; }
+  .row { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; } .between { justify-content: space-between; }
+  .muted { color: var(--muted); font-size: 14px; } .num { text-align: right; font-variant-numeric: tabular-nums; } .nowrap { white-space: nowrap; }
 
-  #login { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
-  #login form { width: 100%; max-width: 340px; padding: 24px; text-align: center; }
-  #login h1 { font-family: var(--serif); font-weight: 300; font-size: 40px; margin: 0 0 28px; }
+  .btn { padding: 10px 20px; border: 0; border-radius: 980px; background: #e8e8ed; color: var(--ink); font-size: 15px; line-height: 1.4; letter-spacing: inherit; }
+  .btn:hover { background: #dedee3; color: var(--ink); }
+  .btn.solid { background: var(--blue); color: #fff; } .btn.solid:hover { background: #0077ed; } .btn.solid:active { background: #006edb; }
+  .btn.big { padding: 12px 23px; font-size: 17px; line-height: 1.3; } .btn.small { padding: 7px 15px; font-size: 14px; }
+  .btn.ghost, .link { background: none; color: var(--link); } .btn.ghost { padding-left: 8px; padding-right: 8px; } .btn.ghost:hover, .link:hover { background: none; color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+  .link { border: 0; padding: 0; font-size: inherit; }
+  .btn.danger { color: var(--bad); } .btn.danger:hover, .btn.red { background: var(--bad); color: #fff; } .btn.red:hover { background: #e30016; }
 
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px; margin-top: 24px; }
-  .card { background: var(--surface); border: 1px solid var(--line); cursor: pointer; transition: box-shadow .2s; }
-  .card:hover { box-shadow: 0 10px 30px rgba(0,0,0,.06); }
-  .card .cover { aspect-ratio: 3/2; background: #ece8e2 center/cover no-repeat; }
-  .card .body { padding: 14px 16px 16px; }
-  .card .t { font-family: var(--serif); font-size: 22px; margin-bottom: 4px; }
-  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); margin-right: 4px; }
-  .badge.ok { background: #eaf4ec; border-color: #cfe6d4; color: #3d7a4f; }
-  .badge.warn { background: #fdf3e6; border-color: #f1dcbc; color: #a5701f; }
+  /* 顶栏 */
+  .top { position: sticky; top: 0; z-index: 20; background: rgba(255, 255, 255, .88); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 1px 0 rgba(0, 0, 0, .07); }
+  /* 相册页改由分页那一条留在上面 */
+  #app:has(.local) .top { position: static; }
+  .inner { width: min(1120px, 100% - 48px); height: 52px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  a.logo { color: var(--ink); font-size: 19px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .links { display: flex; align-items: center; gap: 26px; white-space: nowrap; }
+  .links button { border: 0; background: none; padding: 14px 0; font-size: 13px; letter-spacing: inherit; color: #424245; } .links button:hover { color: #000; } .links .btn { padding: 6px 14px; font-size: 13px; }
+  .menu { display: none; position: relative; width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; } .menu::before, .menu::after { content: ''; position: absolute; left: 13px; width: 18px; height: 1.6px; border-radius: 2px; background: var(--ink); transition: transform .25s; } .menu::before { top: 18px; } .menu::after { top: 25px; }
+  .open .menu::before { transform: translateY(3.5px) rotate(45deg); } .open .menu::after { transform: translateY(-3.5px) rotate(-45deg); }
 
-  .panel { background: var(--surface); border: 1px solid var(--line); padding: 24px; margin-bottom: 24px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
-  .share { display: flex; gap: 8px; align-items: stretch; }
-  .share input { flex: 1; padding: 10px 12px; border: 1px solid var(--line); background: var(--bg); min-width: 0; }
+  /* 登录：和注册页一样 */
+  #login, #app { flex: 1 0 auto; } #login.hidden + #app.hidden + .foot { display: none; }
+  .box { width: min(440px, 100% - 48px); margin: 0 auto; padding: 84px 0 120px; } .box h1 { font-size: 40px; line-height: 1.15; text-align: center; margin-bottom: 34px; }
+  .box .field { margin-bottom: 18px; } .box .field input { padding: 15px 16px; font-size: 17px; } .box .btn { width: 100%; padding: 14px; margin-top: 6px; font-size: 17px; line-height: 1.3; }
+  .err { color: var(--bad); font-size: 14px; margin-bottom: 14px; } .err.ok { color: var(--muted); } .err:empty { display: none; } .alt { display: flex; justify-content: center; gap: 24px; margin-top: 22px; font-size: 15px; }
+  .foot { background: var(--paper); font-size: 13px; color: var(--muted); } .foot .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 28px; padding: 18px 0 calc(18px + env(safe-area-inset-bottom)); } .foot nav { display: flex; flex-wrap: wrap; gap: 0 24px; } .foot :is(span, a) { padding: 8px 0; color: inherit; } #app:has(.band):not(.hidden) + .foot .wrap { border-top: 1px solid var(--line); }
 
-  .drop { border: 1.5px dashed var(--line); padding: 28px; text-align: center; color: var(--muted); font-size: 14px; transition: all .2s; cursor: pointer; background: var(--bg); }
-  .drop.over { border-color: var(--ink); color: var(--ink); background: #f3efe9; }
-  .thumb .kind { position: absolute; right: 4px; bottom: 22px; font-size: 10px; padding: 1px 6px; background: rgba(0,0,0,.65); color: #fff; }
-  .vjob { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; } .vjob > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .vjob .bad { color: #b3402f; }
-  #photoBox video { display: block; width: 100%; max-height: 60vh; background: #000; margin-bottom: 20px; }
-  .progress { height: 3px; background: var(--line); margin-top: 12px; overflow: hidden; }
-  .progress i { display: block; height: 100%; background: var(--ink); width: 0; transition: width .2s; }
+  /* 表单 */
+  .field { gap: 8px; margin-bottom: 20px; } .field label { font-size: 14px; letter-spacing: 0; color: var(--ink); } .field label small { font-size: 13px; color: var(--muted); }
+  .field :is(input, textarea, select), .inl { min-width: 0; padding: 12px 15px; border: 1px solid #86868b; border-radius: 12px; background-color: #fff; font-size: 16px; line-height: 1.4; }
+  .field textarea { resize: vertical; } .field :is(input, select) { height: 48px; } .box .field input { height: auto; }
+  :is(.field, .search, .share) :is(input, textarea, select):focus, .inl:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(0, 113, 227, .16); outline: none; }
+  select { -webkit-appearance: none; appearance: none; text-overflow: ellipsis; cursor: pointer; } .field select, .pill { background-image: var(--chev); background-repeat: no-repeat; background-position: right 15px center; padding-right: 38px; }
+  input[type=date] { -webkit-appearance: none; appearance: none; } input::-webkit-date-and-time-value { text-align: left; } ::placeholder { color: #86868b; opacity: 1; } .search ::placeholder { color: var(--muted); } input[type=number] { -moz-appearance: textfield; appearance: textfield; } input[type=number]::-webkit-inner-spin-button { display: none; }
+  .pill { height: 40px; padding: 0 38px 0 17px; border: 0; border-radius: 99px; background-color: var(--paper); font-size: 14px; }
+  .search { position: relative; flex: 1; min-width: 200px; } .search input { width: 100%; height: 40px; padding: 0 16px 0 42px; border: 1px solid transparent; border-radius: 99px; background: var(--paper); font-size: 15px; -webkit-appearance: none; appearance: none; }
+  .search svg { position: absolute; left: 16px; top: 12px; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 1.7; stroke-linecap: round; pointer-events: none; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; } .grid2 .field { justify-content: flex-end; }
+  .seg { display: inline-flex; max-width: 100%; padding: 3px; border-radius: 99px; background: #ececf0; } .seg button { border: 0; background: none; padding: 6px 17px; border-radius: 99px; font-size: 14px; font-weight: 500; line-height: 1.45; letter-spacing: inherit; white-space: nowrap; color: var(--ink); transition: background .25s, box-shadow .25s; } .seg button.active { background: #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .18); } .seg button:not(.active):hover { color: #000; background: rgba(255, 255, 255, .5); }
+  .seg button span { color: #636368; font-weight: 400; } .seg.sets { padding: 4px; } .sets button { padding: 8px 22px; font-size: 15px; }
+  .sw { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; cursor: pointer; } .sw input { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 48px; height: 29px; margin: 0; border-radius: 99px; background: #d9d9de; cursor: pointer; transition: background .25s; } .sw input::before { content: ''; position: absolute; left: 2px; top: 2px; width: 25px; height: 25px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); transition: transform .25s; } .sw input:checked { background: var(--blue); } .sw input:checked::before { transform: translateX(19px); }
 
-  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 16px; }
-  .thumb { position: relative; aspect-ratio: 1; background: #ece8e2 center/cover no-repeat; }
-  .thumb .fn { position: absolute; left: 0; right: 0; bottom: 0; font-size: 10px; padding: 3px 6px; background: rgba(0,0,0,.5); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .thumb .ops { position: absolute; top: 4px; left: 4px; right: 4px; display: none; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
-  .thumb:hover .ops { display: flex; }
-  .thumb .ops button { border: 0; background: rgba(255,255,255,.92); font-size: 11px; padding: 3px 5px; white-space: nowrap; }
-  .thumb .fav { position: absolute; top: 4px; left: 4px; color: var(--heart); font-size: 16px; text-shadow: 0 0 3px #fff; }
-  .thumb.cover { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .thumb.sel { outline: 3px solid var(--ink); outline-offset: 2px; }
-  .thumb.sel::after { content: '✓'; position: absolute; bottom: 24px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center; }
-  #thumbs .thumb { cursor: pointer; }
+  /* 页头、区块 */
+  .phead { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 24px 40px; padding: 52px 0 36px; } .phead > div:first-child { min-width: 0; flex: 1 1 320px; } .phead h1 { overflow-wrap: anywhere; } .phead h1 + p { margin-top: 10px; font-size: 17px; color: var(--muted); }
+  .back { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 14px; font-size: 14px; } .back::before { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 1.6px 0 0 1.6px; transform: rotate(-45deg); }
+  .sec { padding: 48px 0 60px; } #filePanel { padding-top: 32px; } #favBox, #revBox { margin-top: 20px; } .sec + .sec, #shareBox + .sec { border-top: 1px solid var(--line); } .phead + .sec { padding-top: 12px; } h2 small, h3 small { font-size: inherit; font-weight: 400; color: var(--muted); } h3 small { font-size: 14px; margin-left: 6px; }
+  /* 标题在左、内容在右，和首页的常见问题一样 */
+  .split { display: grid; grid-template-columns: 1fr 2fr; gap: 24px 40px; align-items: start; } .split > div > h2 + .muted { margin-top: 10px; max-width: 20em; } .under { margin-top: 14px; }
+  .h { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 24px; }
+  .tray { padding: 28px; border-radius: 24px; background: var(--paper); } .tray h2 { margin-bottom: 18px; font-size: 21px; } .tray h2 span { color: var(--muted); font-weight: 400; }
+  .sec > h2 + .muted { margin-top: 8px; } .sec > .muted + table { margin-top: 20px; } form p.muted + .btn { margin-top: 18px; }
+  .note { margin: 24px 0 16px; } .warn:not(.badge) { color: var(--warn); }
+  .group { padding: 0 28px; border-radius: 22px; background: var(--paper); } .group + .group { margin-top: 20px; } .group > * + * { border-top: 1px solid var(--line); } .line { padding: 20px 0; } .line small, .offer small, .sw small { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); }
+  .line.flex { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; } .line.flex > span:first-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; } .group .btn:not(.solid, .ghost, .red, :hover), .group .pill { background-color: #fff; } .group .pill { height: 34px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 99px; background: #f0f0f3; color: #636368; font-size: 12px; font-weight: 500; line-height: 1.5; letter-spacing: 0; white-space: nowrap; vertical-align: middle; }
+  .badge.ok { background: #e8f5e9; color: var(--good); } .badge.warn { background: #fff0e4; color: var(--warn); } h2:has(.badge) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } h2 .badge { font-size: 13px; }
+  .share { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .share input { flex: 1 1 200px; min-width: 0; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; color: var(--muted); text-overflow: ellipsis; } .pin { font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+  .unlinked { margin-bottom: 24px; } .unlinked img { width: 72px; height: 52px; border-radius: 8px; object-fit: cover; } .unlinked .row > span { overflow-wrap: anywhere; }
+  .offer { display: flex; align-items: center; justify-content: space-between; gap: 14px 24px; flex-wrap: wrap; margin-bottom: 24px; padding: 18px 24px; border-radius: 18px; background: var(--paper); } .offer > span:first-child { flex: 1 1 280px; min-width: 0; overflow-wrap: anywhere; } .offer.hot { background: #fff5ec; } .offer.end { margin: 28px 0 0; } #upNote { margin: 12px 0 0; } .offer.sw { flex-wrap: nowrap; } .offer.sw > span { flex-basis: 0; }
+  .offer .btn:not(.solid, .ghost, :hover) { background: #fff; }
 
-  .fbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .fchip { background: var(--surface); border: 1px solid var(--line); padding: 7px 14px; font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
-  .fchip span { font-size: 11px; opacity: .7; }
-  .fchip i { font-style: normal; font-size: 10px; background: #fdf3e6; color: #a5701f; padding: 1px 5px; }
-  .fchip.active { border-color: var(--ink); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-  .fchip.add { border-style: dashed; }
-  .fchip[draggable] { cursor: grab; }
-  .fchip.dragging { opacity: .4; }
-  .fchip.dropping { border-color: var(--accent); background: #f3efe9; }
-  .fops { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; margin: -2px 0 10px; }
-  .fops > span { margin-right: 8px; }
-  .fhint { font-size: 12px; margin: 0 0 12px; }
-  .selbar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--ink); color: #fff; padding: 10px 16px; margin-top: 16px; font-size: 13px; }
-  .selbar select { margin-left: 6px; padding: 5px 8px; border: 0; color: var(--ink); }
-  .selbar .danger { margin-left: auto; background: #fff; }
-  .selbar .btn.solid { background: #fff; color: var(--ink); border-color: #fff; }
-  .selbar .btn.ghost { color: #fff; }
-  .selbar .btn.ghost:hover { background: rgba(255,255,255,.12); color: #fff; }
+  /* 待处理 */
+  .todos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; }
+  .todo { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 12px 40px 12px 12px; border: 0; border-radius: 16px; background: #fff; text-align: left; font-size: 14px; line-height: 1.4; letter-spacing: inherit; color: var(--ink); transition: box-shadow .25s; } .todo:hover { box-shadow: 0 6px 24px rgba(0, 0, 0, .09); }
+  .todo i { flex: none; width: 52px; height: 52px; border-radius: 10px; background: #e8e8ed center/cover no-repeat; } .todo span { min-width: 0; } .todo :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .todo b { font-size: 15px; } .todo small { margin-top: 1px; font-size: 14px; color: var(--warn); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .todo::after { content: ''; position: absolute; right: 19px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border: solid #a1a1a6; border-width: 1.7px 1.7px 0 0; transform: rotate(45deg); }
+  .gtodo { padding-bottom: 36px; } .gtodo .todo { padding: 16px 40px 16px 40px; background: var(--paper); font-size: 15px; } .gtodo .todo::before { content: ''; position: absolute; left: 20px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #f56300; }
+  .todos:not(.all) .todo:nth-child(n + 7) { display: none; } .tray > .btn { margin-top: 16px; }
+  .notes { margin-top: 14px; padding: 0 28px; border-radius: 18px; background: var(--paper); font-size: 14px; } .notes summary { padding: 15px 26px 15px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .notes td { border-color: var(--line); } .notes .btn { margin: 16px 0 20px; background: #fff; }
 
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; }
-  td img { width: 64px; height: 48px; object-fit: cover; display: block; }
-  textarea.list { width: 100%; height: 90px; padding: 10px; border: 1px solid var(--line); background: var(--bg); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
-  /* 相册页：分享一行、五页的标签 */
-  .gtodo { padding: 4px 20px; margin-bottom: 12px; } .gtodo .todo:first-child { border-top: 0; } .gtodo .badge { margin-right: 10px; } #revPanel { scroll-margin-top: 64px; }
-  .sharebar { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 10px 20px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; }
-  .gtabs { position: sticky; top: 0; z-index: 6; display: flex; gap: 28px; overflow-x: auto; scrollbar-width: none; background: var(--bg); border-bottom: 1px solid var(--line); margin: 12px 0 20px; }
-  .gtabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 14px 0 12px; font-size: 15px; color: var(--muted); white-space: nowrap; }
-  .gtabs button[aria-current] { color: var(--ink); border-bottom-color: var(--ink); }
-  .gtabs button span { font-size: 12px; } .gtabs .badge { font-style: normal; margin: 0 0 0 6px; }
-  @media (max-width: 700px) { .gtabs { gap: 18px; } .gtabs button { font-size: 14px; } .sharebar { padding: 14px 20px 8px; } #barCopy { flex: 1 0 100%; } #barMore { margin-left: auto; margin-right: -12px; } }
-  .tabs2 { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
-  .tabs2 button { background: none; border: 0; padding: 10px 0; color: var(--muted); border-bottom: 2px solid transparent; font-size: 14px; }
-  .tabs2 button.active { color: var(--ink); border-bottom-color: var(--ink); }
+  /* 相册列表 */
+  .lbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 56px 0 30px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 48px 26px; padding-bottom: 8px; }
+  .card { cursor: pointer; border-radius: 18px; } .card .cover { display: grid; place-items: center; aspect-ratio: 3 / 2; border-radius: 18px; background: var(--paper) center/cover no-repeat; color: var(--muted); font-size: 14px; transition: transform .5s cubic-bezier(.2, .7, .2, 1), box-shadow .5s; }
+  .card:hover .cover { transform: translateY(-4px); box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .28); } .card:focus-visible { outline-offset: 6px; }
+  .card .t { margin-top: 16px; font-size: 19px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; } .card .muted { margin-top: 2px; }
+  .now { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; font-size: 15px; } .now::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #c7c7cc; } .now.hot::before { background: #f56300; } .now.ok::before { background: #28a745; } .now small { color: var(--muted); font-size: 14px; }
+  .card .more { margin-top: 6px; font-size: 13px; line-height: 1.6; color: var(--muted); } .more em { font-style: normal; color: var(--warn); }
+  .empty { padding: 40px 0 60px; text-align: center; color: var(--muted); font-size: 17px; }
+  .space { height: 5px; border-radius: 9px; overflow: hidden; background: var(--hair); margin: 16px 0 7px; width: min(280px, 100%); } .space i { display: block; height: 100%; border-radius: 9px; background: var(--blue); } .space.full i { background: var(--bad); }
+  #found h2 { margin-top: 64px; font-size: 24px; } .found { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; margin-top: 18px; } .found button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; border: 0; background: none; padding: 0; text-align: left; font-size: 13px; line-height: 1.5; color: var(--ink); min-width: 0; }
+  .found i { display: block; aspect-ratio: 3/2; border-radius: 12px; background: var(--paper) center/cover no-repeat; margin-bottom: 8px; } .found span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .found .muted { font-size: 13px; }
 
-  dialog { border: 1px solid var(--line); padding: 28px; width: min(480px, calc(100% - 32px)); }
-  dialog::backdrop { background: rgba(0,0,0,.3); }
-  dialog.wide { width: min(1000px, calc(100% - 32px)); max-height: 85vh; }
-  #pickGrid .thumb { cursor: pointer; }
-  #pickGrid .thumb:hover { opacity: .85; }
+  /* 相册页的五个分页 */
+  .local { position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .88); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 1px 0 rgba(0, 0, 0, .1); }
+  .gtabs { display: flex; gap: 32px; overflow-x: auto; scrollbar-width: none; } .gtabs::-webkit-scrollbar { display: none; }
+  .gtabs button { position: relative; border: 0; background: none; padding: 15px 0; font-size: 15px; letter-spacing: inherit; color: var(--muted); white-space: nowrap; } .gtabs button:hover { color: var(--ink); } .gtabs button[aria-current] { color: var(--ink); font-weight: 600; } .gtabs button[aria-current]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--ink); }
+  .gtabs button span { font-weight: 400; color: var(--muted); } .gtabs .badge { font-style: normal; margin-left: 6px; }
+  .sharebar { text-align: right; font-size: 14px; color: var(--muted); } .sharebar .row { justify-content: flex-end; } .sharebar p { margin-top: 12px; } .sharebar b { font-weight: 400; }
+  #revPanel { scroll-margin-top: 52px; }
 
-  .design { display: grid; grid-template-columns: minmax(260px, 1fr) 1.4fr; gap: 32px; }
-  .dlabel { font-size: 13px; margin: 0 0 10px; }
-  .opts + .dlabel, .opts + .row { margin-top: 22px; }
-  .focus-wrap { display: flex; gap: 12px; align-items: flex-start; }
-  .focus { position: relative; background: #ece8e2 center/cover no-repeat; cursor: crosshair; flex-shrink: 0; }
-  .focus.wide { width: calc(100% - 92px); aspect-ratio: 16/10; }
-  .focus.tall { width: 80px; aspect-ratio: 9/19; }
-  .focus em { position: absolute; left: 6px; top: 6px; font-style: normal; font-size: 10px; background: rgba(255,255,255,.85); padding: 1px 6px; }
-  .focus .dot { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.3), 0 2px 6px rgba(0,0,0,.3); pointer-events: none; }
-  .opts { display: flex; flex-wrap: wrap; gap: 10px; }
-  .opt { background: none; border: 1px solid var(--line); padding: 8px 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-  .opt svg { width: 80px; height: 56px; display: block; background: var(--bg); }
-  .opt:hover { border-color: var(--muted); }
-  .opt.active { border-color: var(--ink); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-  .offer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; margin-bottom: 16px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); }
-  .seg { display: inline-flex; border: 1px solid var(--line); }
-  .seg button { background: none; border: 0; padding: 7px 16px; font-size: 13px; color: var(--muted); }
-  .seg button.active { background: var(--ink); color: #fff; }
-  .sortbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; margin-top: 16px; }
-  #sortDlg { width: min(1200px, calc(100% - 32px)); max-height: 92vh; padding: 0; }
-  #sortDlg .shead { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--line); padding: 18px 24px 14px; }
-  #sortDlg .sbody { padding: 8px 24px 24px; }
-  #sortDlg h4 { font-size: 13px; font-weight: 500; margin: 18px 0 8px; color: var(--muted); }
-  .sortlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; min-height: 40px; }
-  .sortlist .thumb { cursor: grab; user-select: none; }
-  .sortlist .thumb .n { position: absolute; top: 3px; left: 3px; font-size: 10px; background: rgba(255,255,255,.9); padding: 0 5px; }
-  .sortlist .thumb.picked { outline: 3px solid var(--accent); outline-offset: 1px; }
-  .sortlist .thumb.ghost { opacity: .35; }
-  .todo { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; background: none; border-width: 1px 0 0; width: 100%; text-align: left; font-size: 14px; }
-  .todo:hover { background: var(--bg); } .todo b { font-weight: 500; }
-  .space { height: 4px; background: var(--line); margin: 10px 0 6px; width: min(260px, 100%); } .space i { display: block; height: 100%; background: var(--ink); } .space.full i { background: #b3261e; }
-  .lbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 24px; }
-  .lbar input, .lbar select, .inl { padding: 8px 12px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; }
-  .lbar input { flex: 1; min-width: 160px; }
-  .card .next { font-size: 13px; margin: 0 0 10px; } .card .next.hot { color: #a5701f; font-weight: 500; }
-  .card .foot { font-size: 12px; color: var(--muted); margin-top: 10px; }
-  .chat { margin: 0; font-size: 13px; line-height: 1.55; } .chat p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .chat p.new { background: #fdf3e6; padding: 4px 8px; margin-left: -8px; } .chat p.sys { color: var(--muted); }
-  .rowops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .round { border-top: 1px solid var(--line); padding: 10px 0; font-size: 13px; }
-  .ver { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
-  .ver img { width: 90px; height: 66px; object-fit: cover; }
-  .brandcols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; } @media (max-width: 760px) { .brandcols { grid-template-columns: 1fr; } }
-  #logoNow img { display: block; max-width: 140px; max-height: 48px; } input[type=color] { width: 52px; height: 36px; padding: 2px; border: 1px solid var(--line); background: var(--surface); }
-  #brandPrev { border: 1px solid var(--line); padding: 28px 20px; text-align: center; } #brandPrev .pt { font-size: 30px; line-height: 1.2; margin: 14px 0 6px; } #brandPrev img { max-width: 140px; max-height: 48px; }
-  #brandPrev .pb { display: inline-block; padding: 10px 20px; font-size: 13px; margin-top: 16px; }
-  .found { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 14px; } .found button { border: 0; background: none; padding: 0; text-align: left; font-size: 12px; min-width: 0; }
-  .found i { display: block; aspect-ratio: 3/2; background: #ece8e2 center/cover no-repeat; margin-bottom: 6px; } .found span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* 访问数据 */
-  .stathead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
-  .stathead h3 { margin: 0; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 22px; }
-  .tile2 { border: 1px solid var(--line); padding: 12px 14px; background: var(--bg); }
-  .tile2 b { display: block; font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.15; }
-  .tile2 span { font-size: 12px; color: var(--muted); }
-  .tile2 small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .chart { position: relative; }
-  .chart svg { display: block; overflow: visible; }
-  .chart .bar { fill: #b0743a; }
-  .chart .hit:hover + .bar, .chart .bar.on { fill: #8f5b2a; }
-  .chart .grid { stroke: var(--line); stroke-width: 1; }
-  .chart text { font-size: 11px; fill: var(--muted); font-family: var(--sans); }
-  .chart .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.08); padding: 8px 10px; font-size: 12px; white-space: nowrap; transform: translate(-50%, -100%); z-index: 3; }
-  .chart .tip div { display: flex; justify-content: space-between; gap: 14px; color: var(--muted); }
-  .chart .tip div b { color: var(--ink); font-weight: 600; }
-  .chart .tip .d { color: var(--ink); margin-bottom: 4px; font-weight: 500; }
-  .stattable { margin-top: 10px; font-size: 12px; }
-  .stattable summary { cursor: pointer; color: var(--muted); }
-  .stattable table { margin-top: 8px; }
-  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 24px; }
-  .topph { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
-  .topph .thumb .fn { font-size: 10px; }
-  .rank tr { cursor: pointer; }
-  .rank tr:hover td { background: var(--bg); }
-  .num { text-align: right; font-variant-numeric: tabular-nums; }
-  @media (max-width: 760px) { .cols2 { grid-template-columns: 1fr; } .hide-sm { display: none; } }
-  @media (max-width: 860px) { .design { grid-template-columns: 1fr; } }
-  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } .wrap { padding: 20px 16px 60px; }
-    header.top .bar { flex-wrap: wrap; padding: 12px 16px; gap: 4px 12px; } header.top h1 { font-size: 22px; white-space: nowrap; } header.top .row { gap: 0; margin-left: -10px; } header.top .btn { padding-left: 10px; padding-right: 10px; }
-    td .btn { white-space: normal; padding-left: 8px; padding-right: 8px; } td { overflow-wrap: anywhere; } td img { width: 48px; height: 36px; } }
+  /* 照片 */
+  .fbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; } .fbar + table { margin-top: 12px; }
+  .fchip { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 8px 16px; border: 0; border-radius: 99px; background: var(--paper); font-size: 14px; line-height: 1.45; letter-spacing: inherit; color: var(--ink); white-space: nowrap; } .fchip:hover { background: #ececf0; } .fchip span { color: var(--muted); } .fchip i { font-style: normal; font-size: 12px; color: var(--warn); }
+  .fchip.active { background: var(--ink); color: #fff; } .fchip.active :is(span, i) { color: #c7c7cc; } .fchip.add { background: none; color: var(--link); padding-left: 10px; } .fchip.add:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .fchip[draggable] { cursor: grab; } .fchip.dragging { opacity: .4; } .fchip.dropping { box-shadow: 0 0 0 2px var(--blue); }
+  .fops { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 14px; margin-top: 14px; } .fops > span { margin-right: 6px; }
+  .drop { margin-top: 24px; padding: 34px 24px; border-radius: 22px; background: var(--paper); text-align: center; font-size: 17px; cursor: pointer; transition: background .2s, box-shadow .2s; } .drop:hover { background: #f0f0f3; } .drop.over { background: #eef6ff; box-shadow: inset 0 0 0 2px var(--blue); }
+  .drop svg { display: block; width: 30px; height: 30px; margin: 0 auto 12px; fill: none; stroke: var(--blue); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .drop u { color: var(--link); text-decoration: none; } .drop:hover u { text-decoration: underline; text-underline-offset: 3px; } .drop small { display: block; margin: 6px auto 0; max-width: 44em; font-size: 14px; color: var(--muted); text-wrap: balance; }
+  .progress { height: 5px; border-radius: 9px; background: #dcdce1; margin: 16px auto 0; max-width: 420px; overflow: hidden; } .progress i { display: block; height: 100%; border-radius: 9px; background: var(--blue); width: 0; transition: width .2s; }
+  .vjob { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--hair); } .vjob > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .vjob .progress { max-width: none; margin-top: 10px; } .vjob .bad { color: var(--bad); }
+  .drop.slim { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 16px 24px; border-radius: 18px; text-align: left; font-size: 15px; } .slim svg { width: 26px; height: 26px; margin: 0; } .slim small { margin-top: 1px; font-size: 13px; max-width: none; } .slim > div:first-of-type { flex: 1; min-width: 0; } .slim .progress { flex: 0 1 260px; margin: 0; }
+  .hints { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 22px 0 14px; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 18px 12px; } .thumbs > p { grid-column: 1 / -1; }
+  .thumb { position: relative; min-width: 0; } .im { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--paper); transition: filter .2s; } #thumbs .thumb, #pickGrid .thumb { cursor: pointer; } #pickGrid .thumb:hover .im { filter: brightness(.93); }
+  .thumb .fn { margin-top: 7px; font-size: 12px; line-height: 1.4; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thumb :is(.fav, .kind, .cv) { position: absolute; font-style: normal; pointer-events: none; } .shot { position: relative; }
+  .fav { right: 8px; bottom: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .94); } .fav svg { width: 17px; height: 17px; fill: var(--heart); }
+  .kind { left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 99px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; font-weight: 500; } .cv { left: 8px; top: 8px; padding: 3px 10px; border-radius: 99px; background: rgba(255, 255, 255, .94); font-size: 12px; font-weight: 500; }
+  .ops { position: absolute; top: 8px; right: 8px; left: 8px; display: none; flex-wrap: wrap; justify-content: flex-end; gap: 4px; } .ops button { padding: 4px 9px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, .94); font-size: 12px; line-height: 1.5; letter-spacing: 0; white-space: nowrap; color: var(--ink); } .ops button:hover { background: var(--ink); color: #fff; }
+  .thumb.sel .im { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--blue); } .thumb.sel .shot::after { content: ''; position: absolute; left: 9px; bottom: 9px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 6.3 2.1 2.1L9.2 4'/%3E%3C/svg%3E") center/15px no-repeat; } .thumb.sel .kind { left: 40px; }
+  .thumb.picked .im { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--blue); }
+  .selbar { position: sticky; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; width: fit-content; max-width: 100%; margin: 28px auto 0; padding: 8px 8px 8px 22px; border-radius: 28px; background: rgba(29, 29, 31, .95); color: #fff; font-size: 14px; box-shadow: 0 16px 50px rgba(0, 0, 0, .3); } .selbar > span:first-child { margin-right: 6px; }
+  .selbar .pill { height: 35px; margin-left: 4px; background-color: rgba(255, 255, 255, .16); color: #fff; } .selbar option { color: var(--ink); } .selbar .btn { background: rgba(255, 255, 255, .16); color: #fff; } .selbar .btn:hover { background: rgba(255, 255, 255, .26); } .selbar .btn.solid { background: #fff; color: var(--ink); } .selbar .danger { color: #ff8a80; } .selbar .danger:hover { background: var(--bad); color: #fff; } .selbar .row { gap: 6px; }
+
+  /* 表格、对话 */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; } td, th { text-align: left; padding: 14px 12px 14px 0; border-bottom: 1px solid var(--hair); vertical-align: top; } th { padding: 10px 12px 10px 0; color: var(--muted); font-weight: 400; font-size: 13px; } td:last-child, th:last-child { padding-right: 0; }
+  td img { width: 84px; height: 60px; border-radius: 8px; object-fit: cover; display: block; background: var(--paper); } .ptable td { vertical-align: middle; } .ptable :is(td, th):first-child { width: 106px; } .ptable :is(td, th):nth-child(2) { width: 190px; } .band :is(td, th) { border-color: var(--line); }
+  .rank tr[data-id], .rank tr[data-n] { cursor: pointer; } .rank tr[data-id]:hover td:first-child, .rank tr[data-n]:hover b { color: var(--link); }
+  .scroll { max-height: 380px; overflow: auto; overscroll-behavior: contain; }
+  textarea.list { display: block; width: 100%; height: 74px; margin: 16px 0; padding: 14px 16px; border: 0; border-radius: 14px; background: var(--paper); font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; resize: vertical; }
+  .lead { font-size: 17px; } .names { margin: 24px 0 8px; } .names .muted { margin-top: 2px; } .names textarea.list { background: #fff; } .names .btn:not(.solid, :hover) { background: #fff; } .names > .row:first-child { margin: 0; }
+  .chat { display: grid; justify-items: start; gap: 6px; } .chat p { max-width: 100%; padding: 8px 14px; border-radius: 18px; background: var(--paper); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; } .chat p .muted { font-size: 12px; margin-left: 4px; white-space: nowrap; } .chat p.me { background: var(--blue); color: #fff; } .chat p.me .muted { color: #fff; } .chat p.sys { padding: 0; background: none; color: var(--muted); } .chat p.new { background: #fff0e4; }
+  .rowops { display: flex; gap: 4px 6px; flex-wrap: wrap; } .badge + .rowops { margin-top: 10px; } .people td { vertical-align: middle; } .people .rowops { justify-content: flex-end; }
+  details > summary { cursor: pointer; } .stattable { margin-top: 24px; font-size: 14px; } summary { position: relative; list-style: none; padding-right: 26px; width: fit-content; max-width: 100%; color: var(--link); } summary::-webkit-details-marker { display: none; }
+  summary::after { content: ''; position: absolute; right: 4px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); transition: transform .25s; } [open] > summary::after { transform: translateY(4px) rotate(-135deg); }
+  .round { border-top: 1px solid var(--hair); padding: 16px 0; } .round:first-of-type { margin-top: 14px; } .round details { margin-top: 6px; }
+  .ver { display: grid; grid-template-columns: 104px 1fr auto; gap: 18px; align-items: center; padding: 16px 0; border-top: 1px solid var(--hair); } .ver img { width: 104px; height: 74px; border-radius: 10px; object-fit: cover; background: var(--paper); }
+
+  /* 弹窗 */
+  dialog { width: min(520px, calc(100% - 32px)); max-height: calc(100dvh - 48px); padding: 38px 40px 40px; border: 0; border-radius: 28px; background: #fff; color: var(--ink); box-shadow: 0 40px 120px rgba(0, 0, 0, .3); overscroll-behavior: contain; } dialog::backdrop { background: rgba(0, 0, 0, .4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  dialog.wide { width: min(1000px, calc(100% - 32px)); } .dhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 24px; } .dhead h2 { padding-top: 1px; overflow-wrap: anywhere; } .dhead + .muted { margin: -14px 0 24px; } #photoDlg { width: min(720px, calc(100% - 32px)); } #brandDlg { width: min(900px, calc(100% - 32px)); } .pairing { flex-wrap: nowrap; margin-bottom: 26px; } .pairing img { width: 72px; height: 52px; border-radius: 8px; object-fit: cover; } .pairing input { flex: 1; min-width: 0; } .pairing .btn { flex: none; } #brandDlg .muted + .grid2 { margin-top: 18px; }
+  .x { position: relative; flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #e8e8ed; } .x:hover { background: #dedee3; } .x::before, .x::after { content: ''; position: absolute; left: 11px; top: 17px; width: 14px; height: 2px; border-radius: 2px; background: #6e6e73; transform: rotate(45deg); } .x::after { transform: rotate(-45deg); }
+  .dfoot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 28px; } .dfoot .far { margin-right: auto; padding-left: 0; } dialog h3 { margin: 34px 0 18px; } dialog .row > h3 { margin: 0; } dialog .row.between + .ver { margin-top: 14px; }
+  #askDlg { width: min(440px, calc(100% - 32px)); padding: 32px; } #askDlg h2 { font-size: 21px; line-height: 1.35; overflow-wrap: anywhere; } #askB { margin-top: 10px; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; } #askDlg .field { margin: 20px 0 0; }
+  #sortDlg { width: min(1180px, calc(100% - 32px)); height: 100%; padding: 0; } .shead { position: sticky; top: 0; z-index: 2; padding: 28px 36px 18px; background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 1px 0 rgba(0, 0, 0, .08); } .shead h2 span { color: var(--muted); font-weight: 400; } .sbody { padding: 6px 36px 36px; } .sbody h3 { margin: 28px 0 14px; } .sbody h3 span { color: var(--muted); font-weight: 400; }
+  .sortlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 12px; min-height: 40px; padding-top: 20px; } h3 + .sortlist { padding-top: 0; } .sortlist .thumb { cursor: grab; user-select: none; -webkit-user-select: none; } .sortlist .n { position: absolute; left: 6px; top: 6px; min-width: 22px; padding: 1px 6px; border-radius: 99px; background: rgba(255, 255, 255, .94); font-size: 12px; font-weight: 500; text-align: center; } .sortlist .ghost { opacity: .35; }
+  #photoBox video { display: block; width: 100%; max-height: 60vh; border-radius: 16px; background: #000; margin-bottom: 26px; }
+
+  /* 设计 */
+  .tools { margin-top: 16px; } .gap { margin-bottom: 24px; } .colours { gap: 24px 36px; } .pairs { display: flex; flex-wrap: wrap; gap: 30px 40px; margin-top: 34px; }
+  .design { display: grid; grid-template-columns: minmax(280px, 1fr) 1.35fr; gap: 48px; } .dlabel { margin-bottom: 12px; font-weight: 600; } .dlabel .muted { font-weight: 400; } .opts + .dlabel { margin-top: 34px; } .focus-wrap + .muted { margin-bottom: 14px; }
+  .focus-wrap { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; } .focus { position: relative; flex-shrink: 0; border-radius: 16px; background: var(--paper) center/cover no-repeat; cursor: crosshair; } .focus.wide { width: calc(100% - 104px); aspect-ratio: 16/10; } .focus.tall { width: 90px; aspect-ratio: 9/19; }
+  .focus em { position: absolute; left: 9px; top: 9px; padding: 2px 9px; border-radius: 99px; background: rgba(255, 255, 255, .92); font-style: normal; font-size: 12px; } .focus .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2), 0 3px 10px rgba(0, 0, 0, .4); pointer-events: none; }
+  .opts { display: flex; flex-wrap: wrap; gap: 12px; } .opt { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 10px 9px; border: 0; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; letter-spacing: inherit; color: var(--ink); transition: box-shadow .2s; } .opt svg { display: block; width: 84px; height: 59px; border-radius: 6px; background: var(--paper); } .opt:hover { box-shadow: inset 0 0 0 1px #86868b; } .opt.active { box-shadow: inset 0 0 0 2px var(--blue); }
+  .brandcols { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; } #logoNow:empty { display: none; } #logoNow img { display: block; max-width: 140px; max-height: 48px; } input[type=color] { width: 52px; height: 36px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; }
+  #brandPrev { padding: 34px 20px; border-radius: 18px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); text-align: center; } #brandPrev .pt { font-size: 32px; line-height: 1.2; margin: 16px 0 6px; } #brandPrev img { max-width: 140px; max-height: 48px; } #brandPrev .pb { display: inline-block; padding: 10px 20px; font-size: 13px; margin-top: 16px; }
+
+  /* 数据 */
+  .band { margin-top: 88px; background: var(--paper); } .band .wrap { padding: 72px 0 80px; } .band h2 { font-size: clamp(28px, 3.4vw, 40px); }
+  .nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 28px 24px; margin: 36px 0 48px; } .nums b { display: block; font-size: clamp(30px, 3.8vw, 44px); line-height: 1.15; } .nums span { display: block; margin-top: 4px; } .nums small { display: block; font-size: 13px; color: var(--muted); }
+  .chart { position: relative; } .chart svg { display: block; overflow: visible; } .chart .bar { fill: var(--blue); } .chart .hit:hover + .bar { fill: #0055ab; } .chart .grid { stroke: var(--hair); stroke-width: 1; } .band .chart .grid { stroke: #dedee3; } .chart text { font-size: 12px; fill: var(--muted); font-family: var(--sans); }
+  .tip { position: absolute; z-index: 3; min-width: 120px; padding: 12px 15px; border-radius: 14px; background: rgba(255, 255, 255, .96); box-shadow: 0 10px 34px rgba(0, 0, 0, .18); font-size: 13px; line-height: 1.6; white-space: nowrap; transform: translate(-50%, -100%); pointer-events: none; } .tip div { display: flex; justify-content: space-between; gap: 20px; color: var(--muted); } .tip b { color: var(--ink); } .tip .d { color: var(--ink); font-weight: 600; }
+  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 48px; } .topph { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 12px; } .cols2 .scroll { max-height: 482px; } .sub { margin-top: 48px; } :is(.sub, .cols2) h3 { margin-bottom: 12px; }
+
+  .toast { inset: auto auto 36px 50%; margin: 0; border: 0; overflow: visible; width: max-content; padding: 13px 24px; border-radius: 26px; background: rgba(29, 29, 31, .95); font-size: 15px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
+
+  @media (max-width: 960px) { .design, .split { grid-template-columns: minmax(0, 1fr); } .design { gap: 40px; } .split > div > h2 + .muted { max-width: none; } .nums { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 734px) {
+    .seg { overflow-x: auto; scrollbar-width: none; } .seg button { flex: none; padding-left: 13px; padding-right: 13px; } .design .seg button { padding-left: 11px; padding-right: 11px; } .pairs > div { max-width: 100%; }
+    h2 { font-size: 24px; } .wrap, .inner { width: calc(100% - 40px); } .inner { height: 48px; gap: 12px; } a.logo { font-size: 17px; }
+    .menu { display: block; } .links { gap: 16px; } .links.fold { position: absolute; left: 0; right: 0; top: 100%; display: none; flex-direction: column; align-items: stretch; gap: 0; padding: 4px 20px 18px; background: #fff; box-shadow: 0 1px 0 rgba(0, 0, 0, .07), 0 30px 50px -10px rgba(0, 0, 0, .18); } .open .links.fold { display: flex; } .fold button { padding: 15px 0; text-align: left; font-size: 17px; color: var(--ink); border-bottom: 1px solid var(--hair); } .fold button:last-child { border: 0; } #app:has(.local) .top { position: relative; }
+    .box { padding: 56px 0 90px; } .box h1 { font-size: 32px; } .foot .wrap { flex-direction: column; }
+    .phead { padding: 34px 0 26px; gap: 20px; } .phead h1 + p { font-size: 15px; margin-top: 8px; } .sharebar { width: 100%; text-align: left; } .sharebar .btn { flex: 1 1 auto; padding-left: 14px; padding-right: 14px; }
+    .share input { flex-basis: 100%; } .pairing { gap: 8px; } .pairing img { width: 54px; height: 44px; } .pairing input { padding: 12px 10px; } .tray { padding: 22px 16px 16px; border-radius: 22px; } .tray h2 { padding-left: 4px; margin-bottom: 14px; } .group, .notes { padding: 0 20px; } .sec { padding: 36px 0 48px; } .gtodo { padding-bottom: 24px; gap: 8px; } .offer { padding: 18px 20px; }
+    .lbar { margin: 40px 0 24px; gap: 10px; } .lbar .seg { width: 100%; } .lbar .seg button { flex: 1; padding-left: 8px; padding-right: 8px; } .search { flex: 1 0 100%; } .lbar .pill { flex: 1; min-width: 0; } .cards { gap: 40px; }
+    .gtabs { width: 100%; padding: 0 20px; gap: clamp(14px, 4.4vw, 24px); } .gtabs button { font-size: 14px; } .seg.sets { display: flex; width: 100%; } .sets button { flex: 1; padding: 8px 6px; } #sortEdit { padding-left: 0; } .opts { display: grid; grid-template-columns: repeat(3, 1fr); } .opt svg { width: 100%; height: auto; } .fbar { flex-wrap: nowrap; overflow-x: auto; margin-left: -20px; margin-right: -20px; padding: 0 20px; scrollbar-width: none; } .fbar::-webkit-scrollbar { display: none; }
+    .drop { padding: 26px 18px; font-size: 15px; } .drop small { font-size: 13px; } .thumbs { grid-template-columns: repeat(3, 1fr); gap: 12px 8px; } .thumb .im { border-radius: 10px; } .thumb .fn { font-size: 11px; margin-top: 5px; } #filePanel > .h .row { width: 100%; justify-content: space-between; } .slim .progress { flex: 1 0 100%; }
+    .grid2, .brandcols, .cols2 { grid-template-columns: 1fr; } .brandcols { gap: 8px; } .cols2 { gap: 40px; } .topph { grid-template-columns: repeat(3, 1fr); } .cols2 .scroll { max-height: 380px; } .hide-sm { display: none; } .rank :is(td, th):nth-last-child(2) { padding-right: 0; } .nums { grid-template-columns: 1fr 1fr; gap: 24px 16px; margin: 28px 0 36px; } .band { margin-top: 64px; } .band .wrap { padding: 52px 0 56px; }
+    dialog { padding: 26px 22px 24px; border-radius: 24px; } .dhead { margin-bottom: 20px; } .shead { padding: 20px 20px 14px; } .sbody { padding: 0 20px 24px; } .ver { grid-template-columns: 76px 1fr; gap: 12px 14px; } .ver img { width: 76px; height: 56px; } .ver .row { grid-column: 2; }
+    .selbar { padding: 12px 10px; justify-content: center; gap: 8px 6px; border-radius: 24px; } .selbar .btn { padding-left: 12px; padding-right: 12px; } .selbar .pill { margin: 0; padding: 0 28px 0 14px; background-position: right 11px center; } #moveBox { order: 1; } .selbar .one { order: 2; } #delGo { order: 3; }
+    /* 选片和微调的表格在手机上一张照片一格 */
+    .ptable, .ptable tbody { display: block; } .ptable tr:first-child:has(th) { display: none; } .ptable tr { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px 16px; padding: 16px 0; border-bottom: 1px solid var(--hair); } .ptable td { display: block; padding: 0; border: 0; overflow-wrap: anywhere; } .ptable td:first-child { grid-row: 1 / span 4; } .ptable :is(td.hide-sm, td.none) { display: none; }
+    .people, .people tbody { display: block; } .people thead { display: none; } .people tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 14px; padding: 18px 0; border-bottom: 1px solid var(--hair); } .people td { padding: 0; border: 0; overflow-wrap: anywhere; } .people td:nth-child(2) { justify-self: end; }
+  }
+  @media (max-width: 350px) { .wrap, .inner { width: calc(100% - 28px); } .gtabs { padding: 0 14px; } .fbar { margin-left: -14px; margin-right: -14px; padding: 0 14px; } .links { gap: 12px; } .sets button { font-size: 14px; } }
+  /* 小于 16px 时 iPhone 会自己放大画面 */
+  /* 用手指点的画面没有「移上去」：照片上的按钮改放在选取后的操作列 */
+  @media (hover: hover) { .thumb:hover .ops { display: flex; } .thumb:hover .cv, .selbar .one { display: none; } }
+  @media (pointer: coarse) { :is(input, select, textarea) { font-size: 16px !important; } textarea.list { height: 80px; } }
+  @media (prefers-reduced-motion: no-preference) { dialog[open] { animation: pop .3s cubic-bezier(.2, .7, .2, 1); } dialog[open]::backdrop { animation: dim .3s; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.98); } } @keyframes dim { from { opacity: 0; } }
 </style>
 </head>
 <body>
 
 <div id="login" class="hidden">
-  <form id="loginForm">
-    <h1 data-site>Gallery Admin</h1>
-    <div class="field"><input type="email" id="loginEmail" placeholder="邮箱" aria-label="邮箱" autocomplete="username" autofocus></div>
-    <div class="field"><input type="password" id="loginPw" placeholder="密码" aria-label="密码" autocomplete="current-password" required></div>
-    <button class="btn solid" style="width:100%">登录</button>
-    <p class="muted" id="loginErr" role="alert"></p>
-    <button type="button" class="btn small hidden" id="loginResend">重新寄确认邮件</button>
-    <div class="row" style="justify-content:center;margin-top:14px"><a class="btn ghost small hidden" id="toSignup" href="/signup">注册账号</a><a class="btn ghost small hidden" id="toForgot" href="/forgot">忘记密码</a><button type="button" class="btn ghost small" data-lang>English</button></div>
-  </form>
+  <header class="top"><div class="inner"><a class="logo" href="/" data-site>Gallery Admin</a><nav class="links"><button type="button" data-lang>English</button></nav></div></header>
+  <section class="box">
+    <h1>登录</h1>
+    <form id="loginForm">
+      <div class="field"><label for="loginEmail">邮箱</label><input type="email" id="loginEmail" autocomplete="username" autofocus></div>
+      <div class="field"><label for="loginPw">密码</label><input type="password" id="loginPw" autocomplete="current-password" required></div>
+      <p class="err" id="loginErr" role="alert"></p>
+      <button class="btn solid">登录</button>
+      <button type="button" class="btn hidden" id="loginResend">重新寄确认邮件</button>
+    </form>
+    <p class="alt"><a class="hidden" id="toSignup" href="/signup">注册账号</a><a class="hidden" id="toForgot" href="/forgot">忘记密码</a></p>
+  </section>
 </div>
 
 <div id="app" class="hidden">
-  <header class="top"><div class="bar">
-    <h1 id="home" data-site>Gallery Admin</h1>
-    <div class="row"><button class="btn ghost small" data-lang>English</button><button class="btn ghost small" id="brandCfg">品牌设置</button><button class="btn ghost small" id="notifCfg">通知设置</button><button class="btn ghost small" id="accCfg">我的账号</button><button class="btn ghost small hidden" id="toPlatform">平台管理</button><button class="btn ghost small" id="logout">退出</button></div>
+  <header class="top" id="topBar"><div class="inner">
+    <a class="logo" id="home" href="#" data-site>Gallery Admin</a>
+    <nav class="links fold"><button id="brandCfg">品牌设置</button><button id="notifCfg">通知设置</button><button id="accCfg">我的账号</button><button class="hidden" id="toPlatform">平台管理</button><button data-lang>English</button><button id="logout">退出</button></nav>
+    <button class="menu" id="menu" aria-label="菜单" aria-expanded="false"></button>
   </div></header>
-  <div class="wrap" id="view"></div>
+  <main id="view"></main>
 </div>
 
+<footer class="foot"><div class="wrap"><span data-site>Gallery Admin</span><nav><a href="/terms" target="_blank">服务条款</a><a href="/privacy" target="_blank">隐私政策</a><a href="https://github.com/wattwattwatt11/client-gallery" target="_blank" rel="noopener">源代码</a></nav></div></footer>
+
 <dialog id="pickDlg" class="wide">
-  <div class="row between" style="margin-bottom:16px"><h2>选择封面照片</h2><button class="btn ghost small" data-close>关闭</button></div>
+  <div class="dhead"><h2>选择封面照片</h2><button class="x" aria-label="关闭" data-close></button></div>
   <div class="thumbs" id="pickGrid"></div>
 </dialog>
 
 <dialog id="newDlg">
   <form id="newForm" method="dialog">
-    <h2 style="margin-bottom:20px">新建相册</h2>
-    <div class="field"><label>标题 *</label><input name="title" placeholder="例如：Jason & Mia" required></div>
-    <div class="field"><label>副标题</label><input name="subtitle" placeholder="例如：Prewedding · Kyoto"></div>
+    <div class="dhead"><h2>新建相册</h2><button type="button" class="x" aria-label="关闭" data-close></button></div>
+    <div class="field"><label for="nTitle">标题</label><input id="nTitle" name="title" placeholder="例如：Jason & Mia" required autofocus></div>
+    <div class="field"><label for="nSub">副标题</label><input id="nSub" name="subtitle" placeholder="例如：Prewedding · Kyoto"></div>
     <div class="grid2">
-      <div class="field"><label>拍摄日期</label><input name="event_date" type="date"></div>
-      <div class="field"><label>可选精修张数（0 = 不限）</label><input name="select_limit" type="number" min="0" value="30"></div>
-      <div class="field"><label>访问密码（留空则凭链接即可访问）</label><input name="password" id="newPw" minlength="4" autocomplete="off"></div>
-      <div class="field"><label>链接有效期</label><select name="days"><option value="30">30 天</option><option value="60">60 天</option><option value="90" selected>90 天</option><option value="180">180 天</option><option value="365">1 年</option><option value="0">永久</option></select></div>
+      <div class="field"><label for="nDate">拍摄日期</label><input id="nDate" name="event_date" type="date"></div>
+      <div class="field"><label for="nLimit">精修张数 <small>0 = 不限</small></label><input id="nLimit" name="select_limit" type="number" min="0" value="30"></div>
+      <div class="field"><label for="newPw">访问密码 <small>可以留空</small></label><input name="password" id="newPw" minlength="4" autocomplete="off"></div>
+      <div class="field"><label for="nDays">链接有效期</label><select id="nDays" name="days"><option value="30">30 天</option><option value="60">60 天</option><option value="90" selected>90 天</option><option value="180">180 天</option><option value="365">1 年</option><option value="0">永久</option></select></div>
     </div>
-    <p class="muted" style="margin-top:0">密码保存后就看不到了，请现在记下来。之后可以随时重设。</p>
-    <div class="row" style="justify-content:flex-end;margin-top:8px">
-      <button type="button" class="btn ghost" data-close>取消</button>
-      <button class="btn solid" value="ok">创建</button>
-    </div>
+    <p class="muted">没有密码的话，拿到链接的人都能打开。这些之后都可以改。</p>
+    <div class="dfoot"><button class="btn solid" value="ok">创建</button></div>
   </form>
 </dialog>
 
 <dialog id="sortDlg">
   <div class="shead">
-    <div class="row between"><h2 style="margin:0">手动调整顺序 <span class="muted" id="sortSet" style="font-family:var(--sans);font-size:14px"></span></h2>
-      <div class="row"><button class="btn ghost small" id="sortCancel">取消</button><button class="btn solid small" id="sortSave">保存顺序</button></div></div>
-    <div class="row" style="margin-top:10px;gap:8px">
-      <span class="muted">先整体排一次：</span>
-      <button class="btn small" id="sortByTaken">按拍摄时间</button>
-      <button class="btn small" id="sortByName">按文件名</button>
-      <span class="muted" style="margin-left:8px">然后拖动照片调整 · 点一下可选中多张，一起拖动</span>
-    </div>
+    <div class="row between"><h2>手动调整顺序 <span id="sortSet"></span></h2>
+      <div class="row"><button class="btn" id="sortCancel">取消</button><button class="btn solid" id="sortSave">保存顺序</button></div></div>
+    <div class="row tools"><span class="muted">先整体排一次</span><button class="btn small" id="sortByTaken">按拍摄时间</button><button class="btn small" id="sortByName">按文件名</button>
+      <span class="muted">再拖动照片调整。点一下可以选中多张，一起拖动</span></div>
   </div>
   <div class="sbody" id="sortBody"></div>
 </dialog>
 
-<dialog id="photoDlg" class="wide" style="width:min(680px, calc(100% - 32px))"><div id="photoBox"></div></dialog>
+<dialog id="photoDlg"><div id="photoBox"></div></dialog>
 
-<dialog id="brandDlg" class="wide" style="width:min(860px, calc(100% - 32px));max-height:92vh">
+<dialog id="brandDlg">
   <form id="brandForm">
-    <div class="row between" style="margin-bottom:6px"><h2>品牌设置</h2><button type="button" class="btn ghost small" data-close>关闭</button></div>
-    <p class="muted" style="margin-top:0">所有相册一起用。留空的项目不会显示给客户。</p>
-    <h3 style="margin-top:22px">外观</h3>
+    <div class="dhead"><h2>品牌设置</h2><button type="button" class="x" aria-label="关闭" data-close></button></div>
+    <p class="muted">所有相册一起用。留空的项目不会显示给客户。</p>
+    <h3>外观</h3>
     <div class="brandcols"><div>
-      <div class="field"><label>工作室名称</label><input name="name" maxlength="60"></div>
-      <div class="dlabel">Logo <span class="muted">· PNG、SVG 透明背景最好</span></div>
-      <div class="row" style="margin-bottom:18px"><span id="logoNow"></span><button type="button" class="btn small" id="logoUp">上传 Logo</button><button type="button" class="btn small ghost" id="logoDel">移除</button></div>
+      <div class="field"><label for="bName">工作室名称</label><input id="bName" name="name" maxlength="60"></div>
+      <div class="dlabel">Logo <span class="muted">PNG、SVG 透明背景最好</span></div>
+      <div class="row gap"><span id="logoNow"></span><button type="button" class="btn small" id="logoUp">上传 Logo</button><button type="button" class="btn small ghost" id="logoDel">移除</button></div>
       <div class="dlabel">主题</div>
-      <div class="seg" data-b="theme" style="margin-bottom:18px"><button type="button" data-v="classic">经典</button><button type="button" data-v="modern">现代</button><button type="button" data-v="editorial">杂志</button></div>
+      <div class="seg gap" data-b="theme"><button type="button" data-v="classic">经典</button><button type="button" data-v="modern">现代</button><button type="button" data-v="editorial">杂志</button></div>
       <div class="field"><label for="bFont">标题字体</label><select name="font" id="bFont"><option value="auto">跟随主题</option><option value="cormorant">Cormorant + 宋体（优雅）</option><option value="jost">Jost + 苹方（简洁）</option><option value="playfair">Playfair + 宋体（杂志）</option></select></div>
-      <div class="row" style="gap:28px">
-        <div><div class="dlabel">主色 <span class="muted">· 按钮和重点</span></div><div class="row"><input type="color" data-c="accent" aria-label="主色"><button type="button" class="btn small ghost" data-nc="accent">用默认</button></div></div>
+      <div class="row colours">
+        <div><div class="dlabel">主色 <span class="muted">按钮和重点</span></div><div class="row"><input type="color" data-c="accent" aria-label="主色"><button type="button" class="btn small ghost" data-nc="accent">用默认</button></div></div>
         <div><div class="dlabel">背景颜色</div><div class="row"><input type="color" data-c="bg" aria-label="背景颜色"><button type="button" class="btn small ghost" data-nc="bg">用默认</button></div></div>
       </div>
     </div><div><div class="dlabel">预览</div><div id="brandPrev"></div></div></div>
-    <h3 style="margin-top:28px">联系方式（显示在相册最下面）</h3>
+    <h3>联系方式 <small>显示在相册最下面</small></h3>
     <div class="grid2">
-      <div class="field"><label>署名</label><input name="signature" maxlength="80" placeholder="例如：Photographed by Watt"></div>
-      <div class="field"><label>版权文字</label><input name="copyright" maxlength="120" placeholder="例如：© 2026 Watt Photo"></div>
-      <div class="field"><label>邮箱</label><input name="email" inputmode="email"></div>
-      <div class="field"><label>电话</label><input name="phone" inputmode="tel"></div>
-      <div class="field"><label>即时通讯链接（WhatsApp 用 wa.me/60…）</label><input name="chat" inputmode="url"></div>
-      <div class="field"><label>网站</label><input name="website" inputmode="url"></div>
-      <div class="field"><label>Instagram 网址</label><input name="instagram" inputmode="url"></div>
-      <div class="field"><label>Facebook 网址</label><input name="facebook" inputmode="url"></div>
-      <div class="field"><label>小红书网址</label><input name="xiaohongshu" inputmode="url"></div>
-      <div class="field"><label>新相册的语言</label><select name="lang"><option value="zh">简体中文</option><option value="en">English</option></select></div>
+      <div class="field"><label for="bSign">署名</label><input id="bSign" name="signature" maxlength="80" placeholder="例如：Photographed by Watt"></div>
+      <div class="field"><label for="bCopy">版权文字</label><input id="bCopy" name="copyright" maxlength="120" placeholder="例如：© 2026 Watt Photo"></div>
+      <div class="field"><label for="bMail">邮箱</label><input id="bMail" name="email" inputmode="email"></div>
+      <div class="field"><label for="bPhone">电话</label><input id="bPhone" name="phone" inputmode="tel"></div>
+      <div class="field"><label for="bChat">即时通讯链接 <small>WhatsApp 用 wa.me/60…</small></label><input id="bChat" name="chat" inputmode="url"></div>
+      <div class="field"><label for="bWeb">网站</label><input id="bWeb" name="website" inputmode="url"></div>
+      <div class="field"><label for="bIg">Instagram 网址</label><input id="bIg" name="instagram" inputmode="url"></div>
+      <div class="field"><label for="bFb">Facebook 网址</label><input id="bFb" name="facebook" inputmode="url"></div>
+      <div class="field"><label for="bXhs">小红书网址</label><input id="bXhs" name="xiaohongshu" inputmode="url"></div>
+      <div class="field"><label for="bLang">新相册的语言</label><select id="bLang" name="lang"><option value="zh">简体中文</option><option value="en">English</option></select></div>
     </div>
-    <h3 style="margin-top:12px">使用说明</h3>
+    <h3>使用说明</h3>
     <p class="muted">相册下面会自动说明哪些是精修、怎么备份、链接有效到几号。版权和社交平台能不能发，请在这里写你自己的规定。</p>
     <div class="grid2">
-      <div class="field"><label>中文相册</label><textarea name="usage_zh" rows="4" maxlength="1000" placeholder="例如：照片可以自由分享到社交平台，请标注摄影师。商业用途请先联系我。"></textarea></div>
-      <div class="field"><label>英文相册</label><textarea name="usage_en" rows="4" maxlength="1000"></textarea></div>
+      <div class="field"><label for="bUseZh">中文相册</label><textarea id="bUseZh" name="usage_zh" rows="4" maxlength="1000" placeholder="例如：照片可以自由分享到社交平台，请标注摄影师。商业用途请先联系我。"></textarea></div>
+      <div class="field"><label for="bUseEn">英文相册</label><textarea id="bUseEn" name="usage_en" rows="4" maxlength="1000"></textarea></div>
     </div>
-    <div class="row" style="justify-content:flex-end"><button class="btn solid">保存</button></div>
+    <div class="dfoot"><button class="btn solid">保存</button></div>
   </form>
 </dialog>
 
 <dialog id="accDlg">
   <form id="accForm">
-    <div class="row between" style="margin-bottom:6px"><h2>我的账号</h2><button type="button" class="btn ghost small" data-close>关闭</button></div>
-    <p class="muted" id="accInfo" style="margin-top:0"></p>
+    <div class="dhead"><h2>我的账号</h2><button type="button" class="x" aria-label="关闭" data-close></button></div>
+    <div class="muted" id="accInfo"></div>
     <div id="accSelf">
-      <h3 style="margin-top:22px">更改密码</h3>
+      <h3>更改密码</h3>
       <div class="field"><label for="accCur">目前的密码</label><input id="accCur" type="password" autocomplete="current-password"></div>
       <div class="field"><label for="accNew">新密码（至少 8 位）</label><input id="accNew" type="password" minlength="8" maxlength="200" autocomplete="new-password"></div>
-      <div class="row between"><button type="button" class="btn small danger" id="accClose">注销账号</button><button class="btn solid">更改密码</button></div>
+      <div class="dfoot"><button type="button" class="btn ghost danger far" id="accClose">注销账号</button><button class="btn solid">更改密码</button></div>
     </div>
   </form>
 </dialog>
 
 <dialog id="cfgDlg">
   <form id="cfgForm">
-    <h2 style="margin-bottom:12px">通知设置</h2>
+    <div class="dhead"><h2>通知设置</h2><button type="button" class="x" aria-label="关闭" data-close></button></div>
     <p class="muted">客户提交选片、申请修改、写备注、提交或确认微调，精修全部交付，或下载连续失败时通知你。站内通知一直会有，邮件要另外设置。</p>
     <div class="field"><label for="cfgEmails" id="cfgLabel">收件邮箱（多个用逗号分开，留空 = 不寄邮件）</label><input id="cfgEmails" autocomplete="off"></div>
     <p class="muted" id="cfgHint"></p>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-close>关闭</button><button type="button" class="btn" id="cfgTest">寄测试邮件</button><button class="btn solid">保存</button></div>
+    <div class="dfoot"><button type="button" class="btn" id="cfgTest">寄测试邮件</button><button class="btn solid">保存</button></div>
   </form>
 </dialog>
 
-<div class="toast" id="toast"></div>
+<dialog id="askDlg" aria-labelledby="askT" aria-describedby="askB">
+  <form method="dialog">
+    <h2 id="askT"></h2>
+    <p id="askB"></p>
+    <div class="field"><input id="askI" aria-labelledby="askT" autocomplete="off"><textarea id="askA" aria-labelledby="askT" rows="4"></textarea></div>
+    <div class="dfoot"><button type="button" class="btn" id="askNo" data-close></button><button value="ok" id="askOk"></button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" popover="manual" role="status"></div>
 <script src="/vendor/Sortable.min.js"></script>
 
 <script>
@@ -314,7 +347,25 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // 服务器送来的中文句子；英文版会换成翻译用的函数（lib/admin-en.js）
 const T = (s) => s;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(msg) {
+  const t = $('toast'), up = (on) => { try { on ? t.showPopover() : t.hidePopover(); } catch {} };
+  t.textContent = msg; clearTimeout(t._h);
+  up(false); up(true); t.offsetWidth; // 重新叠到最上面：开着弹窗时也看得到
+  t.classList.add('show'); t._h = setTimeout(() => { t.classList.remove('show'); t._h = setTimeout(up, 300, false); }, Math.max(2600, msg.length * 110));
+}
+// 页面里的询问框。msg 第一行是问题，下面是说明。取消得到 null；确定得到 true，要打字的（有 v）得到打的内容
+// o：ok 确定按钮的字，no 取消按钮的字，red 不能恢复的操作，v 原来的内容，long 可以写好几行，tell 只是告诉你
+let asking = Promise.resolve();
+const ask = (msg, o = {}) => (asking = asking.then(() => new Promise((done) => {
+  const [title, ...more] = msg.split('\n'), d = $('askDlg'), typing = 'v' in o, input = $(o.long ? 'askA' : 'askI'), ok = $('askOk'), no = $('askNo');
+  $('askT').textContent = title; $('askB').textContent = more.join('\n');
+  for (const x of [$('askI'), $('askA')]) { x.classList.toggle('hidden', x !== input); x.parentElement.classList.toggle('hidden', !typing); }
+  ok.textContent = o.ok || '好'; ok.className = 'btn ' + (o.red ? 'red' : 'solid'); no.textContent = o.no || '取消'; no.classList.toggle('hidden', !!o.tell);
+  if (typing) input.value = o.v;
+  d.addEventListener('close', () => done(d.returnValue !== 'ok' ? null : typing ? input.value : true), { once: true });
+  d.returnValue = ''; d.showModal(); (typing ? input : o.red ? no : ok).focus(); if (typing) input.select();
+})));
+const tell = (msg) => ask(msg, { tell: 1 });
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
@@ -332,15 +383,19 @@ function showLogin() {
   $('app').classList.add('hidden'); $('login').classList.remove('hidden');
   fetch('/api/admin/me').then((r) => r.json()).then((d) => { ME = d; siteName(); $('toSignup').classList.toggle('hidden', !d.signup); $('toForgot').classList.toggle('hidden', !d.forgot); }).catch(() => {});
 }
+const loginSay = (text, ok) => { $('loginErr').textContent = text; $('loginErr').classList.toggle('ok', !!ok); };
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault();
   $('loginResend').classList.add('hidden');
-  try { await api('POST', '/api/admin/login', { email: $('loginEmail').value, password: $('loginPw').value }); $('loginPw').value = ''; $('loginErr').textContent = ''; $('login').classList.add('hidden'); start(); }
-  catch (err) { $('loginErr').textContent = err.message; $('loginResend').classList.toggle('hidden', err.code !== 'unverified'); }
+  try { await api('POST', '/api/admin/login', { email: $('loginEmail').value, password: $('loginPw').value }); $('loginPw').value = ''; loginSay(''); $('login').classList.add('hidden'); start(); }
+  catch (err) { loginSay(err.message); $('loginResend').classList.toggle('hidden', err.code !== 'unverified'); }
 };
-$('loginResend').onclick = async () => { try { await api('POST', '/api/account/resend', { email: $('loginEmail').value }); $('loginErr').textContent = '已经重新寄出，请看收件箱和垃圾邮件'; $('loginResend').classList.add('hidden'); } catch (e) { $('loginErr').textContent = e.message; } };
+$('loginResend').onclick = async () => { try { await api('POST', '/api/account/resend', { email: $('loginEmail').value }); loginSay('已经重新寄出，请看收件箱和垃圾邮件', 1); $('loginResend').classList.add('hidden'); } catch (e) { loginSay(e.message); } };
 document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => b.closest('dialog').close());
-$('home').onclick = () => location.hash = '';
+// 手机上的菜单：按一下打开，再按任何地方收起来
+const menu = (on) => { $('topBar').classList.toggle('open', on); $('menu').setAttribute('aria-expanded', on); };
+document.addEventListener('click', (e) => menu(!!e.target.closest('#menu') && !$('topBar').classList.contains('open')));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
 // 语言记在这台设备上，重新打开页面由服务器送出对应的版本
 document.querySelectorAll('[data-lang]').forEach((b) => b.onclick = async () => {
   const lang = document.documentElement.lang === 'en' ? 'zh' : 'en';
@@ -357,7 +412,8 @@ async function start() {
   $('app').classList.remove('hidden');
   route();
 }
-addEventListener('hashchange', route);
+// 换页时（包括按浏览器的返回）先关掉开着的弹窗
+addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); route(); });
 function route() {
   selected.clear(); curFolder = 'all';
   const [id, part, pid] = location.hash.slice(1).split('/');
@@ -387,19 +443,20 @@ async function renderList() {
   if (location.hash.slice(1)) return;
   const box = { live: all.filter((g) => !g.deleted_at && !g.archived_at), arch: all.filter((g) => !g.deleted_at && g.archived_at), trash: all.filter((g) => g.deleted_at) };
   const todos = all.filter((g) => !g.deleted_at).flatMap((g) => g.todos.map((t) => ({ ...t, g }))).sort((a, b) => TODO_ORDER.indexOf(a.type) - TODO_ORDER.indexOf(b.type));
-  $('view').innerHTML = `
-    <div class="row between"><div><h2>我的相册</h2><div class="muted">${box.live.length} 个相册</div>${ME.quota ? spaceBar(ME.used, ME.quota) : ''}</div>
-      <button class="btn solid" id="newBtn">＋ 新建相册</button></div>
-    <div class="panel" id="todos" style="margin-top:24px"><h3 style="margin-bottom:${todos.length ? 14 : 0}px">待处理 ${todos.length || ''}</h3>
-      ${todos.map((t) => `<button class="todo" data-go="${t.g.id}/${PART[t.type]}"><span><b>${esc(t.g.title)}</b> · ${esc(T(t.text))}</span><span class="muted">${t.type === 'change' && t.g.change_request_note ? '「' + esc(t.g.change_request_note.slice(0, 30)) + '」' : '去处理 →'}</span></button>`).join('') || '<p class="muted" style="margin:10px 0 0">目前没有要处理的事。</p>'}</div>
-    <div class="panel hidden" id="notifs"></div>
-    <div class="lbar"><div class="seg" id="boxSeg">${[['live', '进行中'], ['arch', '归档'], ['trash', '回收站']].map(([k, t]) => `<button data-v="${k}">${t} ${box[k].length}</button>`).join('')}</div>
-      <input id="lq" type="search" placeholder="搜索相册，或照片文件名、文件夹、备注" aria-label="搜索相册和照片">
-      <select id="lstatus" aria-label="状态">${Object.entries(STATUS).map(([k, [t]]) => `<option value="${k}">${t}</option>`).join('')}</select>
-      <select id="lsort" aria-label="排序">${Object.entries(SORTS).map(([k, [t]]) => `<option value="${k}">按${t}</option>`).join('')}</select></div>
+  const todoHtml = (t) => `<button class="todo" data-go="${t.g.id}/${PART[t.type]}"><i style="${coverCss(t.g)}"></i><span><b>${esc(t.g.title)}</b><small>${esc(T(t.text))}${t.type === 'change' && t.g.change_request_note ? '「' + esc(t.g.change_request_note.slice(0, 30)) + '」' : ''}</small></span></button>`;
+  $('view').innerHTML = `<div class="wrap">
+    <div class="phead"><div><h1>我的相册</h1><p>${box.live.length} 个相册${todos.length ? '' : ' · 目前没有要处理的事'}</p>${ME.quota ? spaceBar(ME.used, ME.quota) : ''}</div>
+      <button class="btn solid big" id="newBtn">新建相册</button></div>
+    ${todos.length ? `<div class="tray" id="todos"><h2>待处理 <span>${todos.length}</span></h2><div class="todos">${todos.map(todoHtml).join('')}</div>${todos.length > 6 ? `<button class="btn small" id="todoAll">显示全部 ${todos.length} 件</button>` : ''}</div>` : ''}
+    <div class="notes hidden" id="notifs"></div>
+    <div class="lbar"><div class="seg" id="boxSeg">${[['live', '进行中'], ['arch', '归档'], ['trash', '回收站']].map(([k, t]) => `<button data-v="${k}">${t} <span>${box[k].length}</span></button>`).join('')}</div>
+      <label class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="5.2"/><path d="m11 11 3.6 3.6"/></svg><input id="lq" type="search" placeholder="搜索相册、文件名、文件夹、备注" aria-label="搜索相册和照片"></label>
+      <select class="pill" id="lstatus" aria-label="状态">${Object.entries(STATUS).map(([k, [t]]) => `<option value="${k}">${t}</option>`).join('')}</select>
+      <select class="pill" id="lsort" aria-label="排序">${Object.entries(SORTS).map(([k, [t]]) => `<option value="${k}">按${t}</option>`).join('')}</select></div>
     <div id="cards"></div>
     <div id="found"></div>
-    <div class="panel" id="siteStats" style="margin-top:32px"></div>`;
+    </div>
+    <div class="band"><div class="wrap" id="siteStats"></div></div>`;
   $('lq').value = L_.q; $('lstatus').value = L_.status; $('lsort').value = L_.sort;
   const paint = () => {
     try { localStorage.setItem('listView', JSON.stringify({ status: L_.status, sort: L_.sort })); } catch {}
@@ -408,11 +465,11 @@ async function renderList() {
     $('lstatus').disabled = trash;
     const list = box[L_.box].filter((g) => (trash || STATUS[L_.status][1](g)) && (!words || [g.title, g.subtitle, g.event_date].join(' ').toLowerCase().includes(words)))
       .sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
-    $('cards').innerHTML = trash ? trashList(list) : `<div class="cards">${list.map(cardHtml).join('')}</div>` + (list.length ? '' : `<p class="muted">${box[L_.box].length ? '没有符合条件的相册。' : L_.box === 'arch' ? '还没有归档的相册。在相册最下面可以归档。' : '还没有相册，点击右上角新建一个吧。'}</p>`);
+    $('cards').innerHTML = trash ? trashList(list) : list.length ? `<div class="cards">${list.map(cardHtml).join('')}</div>` : `<p class="empty">${box[L_.box].length ? '没有符合条件的相册' : L_.box === 'arch' ? '还没有归档的相册。在相册的「设计与设置」最下面可以归档' : '还没有相册，按「新建相册」开始第一本'}</p>`;
     $('cards').querySelectorAll('.card').forEach((c) => { c.onclick = () => location.hash = c.dataset.id; c.onkeydown = (e) => { if (e.key === 'Enter') c.onclick(); }; });
     $('cards').querySelectorAll('[data-restore]').forEach((b) => b.onclick = async () => { try { await api('POST', `/api/admin/trash/${b.dataset.restore}/restore`); toast('已恢复，链接也回到删除前的状态'); renderList(); } catch (e) { toast(e.message); } });
     $('cards').querySelectorAll('[data-purge]').forEach((b) => b.onclick = async () => {
-      const g = list.find((x) => x.id === b.dataset.purge), title = prompt(`永久删除「${g.title}」和里面所有照片，不能恢复。\n请输入相册标题确认：`);
+      const g = list.find((x) => x.id === b.dataset.purge), title = await ask(`永久删除「${g.title}」？\n里面所有照片都会删除，不能恢复。请输入相册标题确认。`, { v: '', ok: '永久删除', red: 1 });
       if (title === null) return;
       try { await api('DELETE', '/api/admin/trash/' + g.id, { title }); toast('已永久删除'); renderList(); } catch (e) { toast(e.message); }
     });
@@ -421,7 +478,8 @@ async function renderList() {
   $('boxSeg').querySelectorAll('button').forEach((b) => b.onclick = () => { L_.box = b.dataset.v; paint(); });
   $('lq').oninput = (e) => { L_.q = e.target.value; paint(); clearTimeout(findT); findT = setTimeout(findPhotos, 250); };
   $('lstatus').onchange = (e) => { L_.status = e.target.value; paint(); }; $('lsort').onchange = (e) => { L_.sort = e.target.value; paint(); };
-  $('todos').querySelectorAll('[data-go]').forEach((b) => b.onclick = () => location.hash = b.dataset.go);
+  document.querySelectorAll('#todos [data-go]').forEach((b) => b.onclick = () => location.hash = b.dataset.go);
+  if ($('todoAll')) $('todoAll').onclick = (e) => { e.target.previousElementSibling.classList.add('all'); e.target.remove(); };
   $('newBtn').onclick = () => { $('newForm').reset(); $('newPw').value = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'); $('newDlg').returnValue = ''; $('newDlg').showModal(); };
   renderStats($('siteStats'), null);
 }
@@ -432,20 +490,22 @@ async function findPhotos() {
   if (text.length < 2) { box.innerHTML = ''; return; }
   let r; try { r = await api('GET', '/api/admin/search?q=' + encodeURIComponent(text)); } catch (e) { return toast(e.message); }
   if (text !== L_.q.trim() || !$('found')) return; // 又打了别的字
-  box.innerHTML = `<h3 style="margin:32px 0 0">照片 ${r.more ? '前 60 张，请输入更多字缩小范围' : r.list.length}</h3>` + (r.list.length ? `<div class="found">${r.list.map((p) => `<button data-go="${p.gallery_id}/photo/${p.id}"><i style="background-image:url(/img/${p.id}/thumb?v=${p.v})"></i><span title="${esc(p.filename)}">${esc(p.filename)}</span><span class="muted" style="font-size:12px">${esc(p.title)}${p.set_name === 'retouched' ? ' · 精修' : p.folder ? ' · ' + esc(p.folder) : ''}</span>${p.note ? `<span class="muted" style="font-size:12px" title="${esc(p.note)}">「${esc(p.note)}」</span>` : ''}</button>`).join('')}</div>` : '<p class="muted">没有找到照片。</p>');
+  box.innerHTML = `<h2>照片 <small>${r.more ? '前 60 张，请输入更多字缩小范围' : r.list.length}</small></h2>` + (r.list.length ? `<div class="found">${r.list.map((p) => `<button data-go="${p.gallery_id}/photo/${p.id}"><i style="background-image:url(/img/${p.id}/thumb?v=${p.v})"></i><span title="${esc(p.filename)}">${esc(p.filename)}</span><span class="muted">${esc(p.title)}${p.set_name === 'retouched' ? ' · 精修' : p.folder ? ' · ' + esc(p.folder) : ''}</span>${p.note ? `<span class="muted" title="${esc(p.note)}">「${esc(p.note)}」</span>` : ''}</button>`).join('')}</div>` : '<p class="muted">没有找到照片。</p>');
   box.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => location.hash = b.dataset.go);
 }
+const coverCss = (g) => (g.cover_id ? `background-image:url(/img/${g.cover_id}/thumb);background-position:${esc(g.cover_focus || '50% 50%')}` : '');
 function cardHtml(g) {
   const hot = g.todos[0], dl = g.download && { done: '已下载', ready: '打包好未下载', preparing: '打包中', failed: '下载失败', expired: '下载过期' }[g.download.status];
-  return `<div class="card" data-id="${g.id}" tabindex="0"><div class="cover" style="${g.cover_id ? `background-image:url(/img/${g.cover_id}/thumb)` : ''}"></div>
-    <div class="body"><div class="t">${esc(g.title)}</div><div class="muted" style="margin-bottom:8px">${esc(g.event_date || '')} ${esc(g.subtitle || '')}</div>
-      <p class="next ${hot ? 'hot' : ''}">${esc(T(hot ? hot.text : g.status))}${g.todos.length > 1 ? ` <span class="muted">等 ${g.todos.length} 件</span>` : ''}</p>
-      ${linkBadge(g)}<span class="badge">原片 ${g.original_count}</span><span class="badge">精修 ${g.retouched_count}</span>${g.video_count ? `<span class="badge">影片 ${g.video_count}</span>` : ''}${g.selected && g.offer_retouch ? `<span class="badge ${g.covered >= g.selected ? 'ok' : ''}">完成 ${g.covered} / ${g.selected}</span>` : ''}${g.unread ? `<span class="badge warn">未读备注 ${g.unread}</span>` : ''}
-      <div class="foot">${g.last_activity ? `客户最后活动 ${local(g.last_activity)}` : '客户还没打开过'}${dl ? ' · ' + dl : ''}</div></div></div>`;
+  const has = [`原片 ${g.original_count}`, g.offer_retouch || g.retouched_count ? `精修 ${g.retouched_count}` : '', g.video_count ? `影片 ${g.video_count}` : '', g.selected && g.offer_retouch ? `完成 ${g.covered} / ${g.selected}` : ''];
+  const warn = [linkWarn(g), g.unread ? `未读备注 ${g.unread}` : ''].filter(Boolean).map((x) => `<em>${x}</em>`);
+  return `<div class="card" data-id="${g.id}" tabindex="0" role="link" aria-label="${esc(g.title)}"><div class="cover" style="${coverCss(g)}">${g.cover_id ? '' : '还没有照片'}</div>
+    <div class="t">${esc(g.title)}</div><div class="muted">${[g.event_date, g.subtitle].filter(Boolean).map(esc).join(' · ')}</div>
+    <p class="now ${hot ? 'hot' : g.delivered_at ? 'ok' : ''}"><span>${esc(T(hot ? hot.text : g.status))}${g.todos.length > 1 ? ` <small>等 ${g.todos.length} 件</small>` : ''}</span></p>
+    <p class="more">${has.filter(Boolean).join(' · ')}<br>${[...warn, g.last_activity ? `客户最后活动 ${local(g.last_activity)}` : '客户还没打开过', dl].filter(Boolean).join(' · ')}</p></div>`;
 }
-const trashList = (list) => `<p class="muted" style="margin-top:20px">删除的相册保留 30 天，之后自动永久删除。客户的链接已经打不开。</p>${list.length ? `<table><tbody>${list.map((g) => {
+const trashList = (list) => `<p class="muted note">删除的相册保留 30 天，之后自动永久删除。客户的链接已经打不开。</p>${list.length ? `<div class="group">${list.map((g) => {
   const left = Math.max(0, Math.ceil(30 - (Date.now() - new Date(g.deleted_at.replace(' ', 'T') + 'Z')) / 864e5));
-  return `<tr><td><b style="font-weight:500">${esc(g.title)}</b><br><span class="muted">${esc(g.event_date || '')} · ${g.original_count + g.retouched_count} 张 · 还剩 ${left} 天</span></td><td style="text-align:right"><button class="btn small" data-restore="${g.id}">恢复</button> <button class="btn small danger" data-purge="${g.id}">永久删除</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">回收站是空的。</p>'}`;
+  return `<div class="line flex"><span><b>${esc(g.title)}</b><small>${esc(g.event_date || '')} · ${g.original_count + g.retouched_count} 张 · 还剩 ${left} 天</small></span><span class="row"><button class="btn small" data-restore="${g.id}">恢复</button><button class="btn small danger" data-purge="${g.id}">永久删除</button></span></div>`; }).join('')}</div>` : '<p class="empty">回收站是空的</p>'}`;
 // ---------- 通知 ----------
 async function renderNotifs() {
   const box = $('notifs'); if (!box) return;
@@ -455,8 +515,9 @@ async function renderNotifs() {
   box.classList.toggle('hidden', !fresh.length);
   if (!fresh.length) return;
   const open = box.querySelector('details')?.open;
-  box.innerHTML = `<details class="stattable" style="margin:0" ${open ? 'open' : ''}><summary>未读通知 ${unread} · 最新：${esc(T(fresh[0].title))}</summary><div style="text-align:right"><button class="btn small ghost" id="readAll">全部标为已读</button></div>
-    <table class="rank"><tbody>${fresh.map((n) => `<tr data-n="${n.id}" data-g="${n.gallery_id || ''}" tabindex="0"><td><b style="font-weight:500">${esc(T(n.title))}</b><br><span class="muted">${esc(T(n.body))}${n.email_status === 'failed' ? ' · 邮件没寄出去' : ''}</span></td><td class="muted num" style="white-space:nowrap">${esc(n.time)}</td></tr>`).join('')}</tbody></table></details>`;
+  box.innerHTML = `<details ${open ? 'open' : ''}><summary>未读通知 ${unread} · 最新：${esc(T(fresh[0].title))}</summary>
+    <table class="rank"><tbody>${fresh.map((n) => `<tr data-n="${n.id}" data-g="${n.gallery_id || ''}" tabindex="0"><td><b>${esc(T(n.title))}</b><br><span class="muted">${esc(T(n.body))}${n.email_status === 'failed' ? ' · 邮件没寄出去' : ''}</span></td><td class="muted num nowrap">${esc(n.time)}</td></tr>`).join('')}</tbody></table>
+    <button class="btn small" id="readAll">全部标为已读</button></details>`;
   $('readAll').onclick = async () => { await api('POST', '/api/admin/notifications/read', {}); renderNotifs(); };
   box.querySelectorAll('[data-n]').forEach((tr) => {
     tr.onclick = async () => { await api('POST', '/api/admin/notifications/read', { id: +tr.dataset.n }); tr.dataset.g ? location.hash = tr.dataset.g : renderNotifs(); };
@@ -466,12 +527,12 @@ async function renderNotifs() {
 setInterval(() => { if (!document.hidden && $('notifs')) renderNotifs().catch(() => {}); }, 60e3);
 // ---------- 品牌设置 ----------
 const THEME_LOOK = { classic: ['#faf8f5', '#1f1d1a', 'cormorant'], modern: ['#ffffff', '#111111', 'jost'], editorial: ['#f4efe6', '#2a241c', 'playfair'] };
-const FONT_LOOK = { cormorant: ["'Cormorant Garamond', 'Songti SC', serif", ''], jost: ["'Jost', 'PingFang SC', sans-serif", 'Jost:wght@300;400'], playfair: ["'Playfair Display', 'Songti SC', serif", 'Playfair+Display:wght@400'] };
+const FONT_LOOK = { cormorant: ["'Cormorant Garamond', 'Songti SC', serif", 'Cormorant+Garamond:wght@300;400'], jost: ["'Jost', 'PingFang SC', sans-serif", 'Jost:wght@300;400'], playfair: ["'Playfair Display', 'Songti SC', serif", 'Playfair+Display:wght@400'] };
 let B = null;
 function paintBrand() {
   const [bg, ink, f] = THEME_LOOK[B.theme], font = FONT_LOOK[B.font === 'auto' ? f : B.font], main = B.accent || ink;
   const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
-  if (font[1] && !document.querySelector(`link[data-f="${font[1]}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${font[1]}&display=swap` })), document.head.lastElementChild.dataset.f = font[1];
+  if (!document.querySelector(`link[data-f="${font[1]}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${font[1]}&display=swap` })), document.head.lastElementChild.dataset.f = font[1];
   $('brandForm').querySelectorAll('[data-b] button').forEach((b) => b.classList.toggle('active', B[b.parentElement.dataset.b] === b.dataset.v));
   $('brandForm').querySelectorAll('[data-c]').forEach((i) => i.value = B[i.dataset.c] || (i.dataset.c === 'bg' ? bg : ink));
   $('brandForm').querySelectorAll('[data-nc]').forEach((b) => b.style.visibility = B[b.dataset.nc] ? '' : 'hidden');
@@ -529,12 +590,12 @@ $('accCfg').onclick = async () => {
 $('accForm').onsubmit = async (e) => {
   e.preventDefault();
   if (!$('accNew').value) return $('accNew').focus();
-  try { await api('PUT', '/api/admin/account', { current: $('accCur').value, password: $('accNew').value }); toast('密码已更改，其他设备都登出了'); $('accDlg').close(); } catch (err) { alert(err.message); }
+  try { await api('PUT', '/api/admin/account', { current: $('accCur').value, password: $('accNew').value }); toast('密码已更改，其他设备都登出了'); $('accDlg').close(); } catch (err) { toast(err.message); }
 };
 $('accClose').onclick = async () => {
-  if (!$('accCur').value) { alert('请先在上面输入目前的密码'); return $('accCur').focus(); }
-  if (!confirm('注销账号？\n客户的链接会马上打不开，30 天后所有相册和照片会永久删除。30 天内可以联系我们恢复。')) return;
-  try { await api('POST', '/api/admin/account/close', { password: $('accCur').value }); $('accDlg').close(); location.hash = ''; showLogin(); } catch (err) { alert(err.message); }
+  if (!$('accCur').value) { toast('请先在上面输入目前的密码'); return $('accCur').focus(); }
+  if (!await ask('注销账号？\n客户的链接会马上打不开，30 天后所有相册和照片会永久删除。30 天内可以联系我们恢复。', { ok: '注销账号', red: 1 })) return;
+  try { await api('POST', '/api/admin/account/close', { password: $('accCur').value }); $('accDlg').close(); location.hash = ''; showLogin(); } catch (err) { toast(err.message); }
 };
 
 // ---------- 平台管理（只有站长看得到）----------
@@ -544,26 +605,27 @@ async function renderPlatform() {
   let p; try { p = await api('GET', '/api/platform'); } catch (e) { toast(e.message); return location.hash = ''; }
   const list = p.accounts, promised = list.reduce((a, x) => a + x.quota_bytes, 0);
   const inp = (name, label, value, more = '') => `<div class="field"><label for="p_${name}">${label}</label><input id="p_${name}" name="${name}" value="${esc(value)}" ${more}></div>`;
-  $('view').innerHTML = `<div class="row between"><div><a href="#" class="muted" style="text-decoration:none">← 全部相册</a><h2>平台管理</h2></div><a class="btn" href="/home" target="_blank">预览首页 ↗</a></div>
-    <div class="panel" style="margin-top:24px"><h3>注册</h3>
-      <div class="row between"><span>${p.open ? '<span class="badge ok">开放中</span> 新的摄影师可以自己注册' : p.signup ? '<span class="badge warn">名额已满</span> 首页暂时收起来了' : '<span class="badge">没有开放</span> 首页也还没公开，只有你看得到'}</span>
-        <button class="btn ${p.signup ? '' : 'solid'}" id="pOpen">${p.signup ? '关闭注册' : '开放注册'}</button></div>
-      ${p.smtp_ready ? '' : '<p class="muted" style="margin-bottom:0">服务器还没有设置发信邮箱，注册的人收不到确认邮件，所以还不能开放。</p>'}</div>
-    <form class="panel" id="pForm"><h3>平台设定</h3><div class="grid2">
-      ${inp('site_name', '平台名称', p.site_name, 'maxlength="40" required')}${inp('site_email', '联系邮箱（写在条款、隐私政策和邮件里）', p.site_email, 'type="email"')}
-      ${inp('max_accounts', '最多几位摄影师', p.max_accounts, 'type="number" min="1"')}${inp('quota_gb', '新账号的空间（GB）', p.quota_gb, 'type="number" min="0.1" step="0.1"')}
-      ${inp('demo', '示范相册的主客户链接（首页会用里面的照片）', p.demo)}${inp('owner_email', '你自己的登录邮箱（留空就只用密码登录）', p.owner_email, 'type="email"')}</div>
+  $('view').innerHTML = `<div class="wrap"><div class="phead"><div><a class="back" href="#">全部相册</a><h1>平台管理</h1></div><a class="btn" href="/home" target="_blank">预览首页</a></div>
+    <div class="sec split"><h2>注册</h2><div>
+      <div class="group"><div class="line flex"><span>${p.open ? '<b>开放中</b><small>新的摄影师可以自己注册</small>' : p.signup ? '<b>名额已满</b><small>首页暂时收起来了</small>' : '<b>没有开放</b><small>首页也还没公开，只有你看得到</small>'}</span>
+        <button class="btn ${p.signup ? '' : 'solid'}" id="pOpen">${p.signup ? '关闭注册' : '开放注册'}</button></div></div>
+      ${p.smtp_ready ? '' : '<p class="muted under">服务器还没有设置发信邮箱，注册的人收不到确认邮件，所以还不能开放。</p>'}</div></div>
+    <form class="sec split" id="pForm"><h2>平台设定</h2><div><div class="grid2">
+      ${inp('site_name', '平台名称', p.site_name, 'maxlength="40" required')}${inp('site_email', '联系邮箱 <small>写在条款、隐私政策和邮件里</small>', p.site_email, 'type="email"')}
+      ${inp('max_accounts', '最多几位摄影师', p.max_accounts, 'type="number" min="1"')}${inp('quota_gb', '新账号的空间（GB）', p.quota_gb, 'type="number" min="0.1" step="0.1"')}</div>
+      ${inp('owner_email', '你自己的登录邮箱 <small>留空就只用密码登录</small>', p.owner_email, 'type="email"')}
+      ${inp('demo', '示范相册的主客户链接 <small>首页会用里面的照片</small>', p.demo)}
       <p class="muted">示范相册的照片会公开给所有人看，请先取得客户同意。</p>
-      <button class="btn solid">保存设定</button></form>
-    <div class="panel"><h3>摄影师 ${list.length}</h3>
+      <button class="btn solid">保存设定</button></div></form>
+    <div class="sec"><h2>摄影师 <small>${list.length}</small></h2>
       <p class="muted">服务器还剩 ${fmtSize(p.free)}，已经答应给摄影师 ${fmtSize(promised)}。你只看得到用量，看不到他们的相册。</p>
-      ${list.length ? `<table><thead><tr><th>名称</th><th>状态</th><th>用量</th><th class="hide-sm">最近登录</th><th></th></tr></thead><tbody>${list.map((a) => `<tr><td><b style="font-weight:500">${esc(a.name)}</b><br><span class="muted">${esc(a.email)}</span></td><td><span class="badge ${ACC[a.status][1]}">${ACC[a.status][0]}</span></td><td>${fmtSize(a.used)} / ${fmtSize(a.quota_bytes)}<br><span class="muted">${a.galleries} 个相册</span></td><td class="hide-sm muted">${a.last_login_at ? local(a.last_login_at) : '—'}</td>
-        <td><div class="rowops"><button class="btn small ghost" data-quota="${a.id}">改空间</button>${a.status === 'active' ? `<button class="btn small ghost" data-acc="suspended" data-id="${a.id}">停用</button>` : a.status !== 'pending' ? `<button class="btn small" data-acc="active" data-id="${a.id}">恢复账号</button>` : ''}</div></td></tr>`).join('')}</tbody></table>` : '<p class="muted">还没有人注册。</p>'}</div>`;
-  const run = async (m, u, b, msg) => { try { await api(m, u, b); toast(msg); ME = await api('GET', '/api/admin/me'); siteName(); renderPlatform(); } catch (e) { alert(e.message); } };
+      ${list.length ? `<table class="people"><thead><tr><th>名称</th><th>状态</th><th>用量</th><th class="hide-sm">最近登录</th><th></th></tr></thead><tbody>${list.map((a) => `<tr><td><b>${esc(a.name)}</b><br><span class="muted">${esc(a.email)}</span></td><td><span class="badge ${ACC[a.status][1]}">${ACC[a.status][0]}</span></td><td>${fmtSize(a.used)} / ${fmtSize(a.quota_bytes)}<br><span class="muted">${a.galleries} 个相册</span></td><td class="hide-sm muted">${a.last_login_at ? local(a.last_login_at) : '—'}</td>
+        <td><div class="rowops">${a.status === 'active' ? `<button class="btn small" data-acc="suspended" data-id="${a.id}">停用</button>` : a.status !== 'pending' ? `<button class="btn small" data-acc="active" data-id="${a.id}">恢复账号</button>` : ''}<button class="btn small" data-quota="${a.id}">改空间</button></div></td></tr>`).join('')}</tbody></table>` : '<p class="empty">还没有人注册</p>'}</div></div>`;
+  const run = async (m, u, b, msg) => { try { await api(m, u, b); toast(msg); ME = await api('GET', '/api/admin/me'); siteName(); renderPlatform(); } catch (e) { tell(e.message); } };
   $('pForm').onsubmit = (e) => { e.preventDefault(); run('PUT', '/api/platform', Object.fromEntries(new FormData(e.target)), '已保存'); };
-  $('pOpen').onclick = () => { if (p.signup || confirm('开放注册？首页会马上公开，任何人都可以注册。')) run('PUT', '/api/platform', { signup: !p.signup }, p.signup ? '注册已关闭' : '注册已开放'); };
-  $('view').querySelectorAll('[data-quota]').forEach((b) => b.onclick = () => { const a = list.find((x) => x.id === +b.dataset.quota), n = prompt(`给「${a.name}」多少 GB？`, a.quota_bytes / 1e9); if (n !== null) run('PATCH', '/api/platform/accounts/' + a.id, { quota_gb: +n }, '已更新'); });
-  $('view').querySelectorAll('[data-acc]').forEach((b) => b.onclick = () => { const a = list.find((x) => x.id === +b.dataset.id); if (b.dataset.acc === 'active' || confirm(`停用「${a.name}」？对方会马上登出，客户的链接也会打不开。照片会保留。`)) run('PATCH', '/api/platform/accounts/' + a.id, { status: b.dataset.acc }, '已更新'); });
+  $('pOpen').onclick = async () => { if (p.signup || await ask('开放注册？\n首页会马上公开，任何人都可以注册。', { ok: '开放注册' })) run('PUT', '/api/platform', { signup: !p.signup }, p.signup ? '注册已关闭' : '注册已开放'); };
+  $('view').querySelectorAll('[data-quota]').forEach((b) => b.onclick = async () => { const a = list.find((x) => x.id === +b.dataset.quota), n = await ask(`给「${a.name}」多少 GB？`, { v: a.quota_bytes / 1e9, ok: '保存' }); if (n !== null) run('PATCH', '/api/platform/accounts/' + a.id, { quota_gb: +n }, '已更新'); });
+  $('view').querySelectorAll('[data-acc]').forEach((b) => b.onclick = async () => { const a = list.find((x) => x.id === +b.dataset.id); if (b.dataset.acc === 'active' || await ask(`停用「${a.name}」？\n对方会马上登出，客户的链接也会打不开。照片会保留。`, { ok: '停用', red: 1 })) run('PATCH', '/api/platform/accounts/' + a.id, { status: b.dataset.acc }, '已更新'); });
 }
 
 // ---------- 相册详情 ----------
@@ -598,137 +660,102 @@ async function renderGallery(id, part) {
   const cnt = (s) => D.photos.filter((p) => p.set_name === s).length;
   const totalSize = D.photos.reduce((a, p) => a + (p.size || 0), 0), y = again ? scrollY : 0;
 
-  $('view').innerHTML = `
-    <div class="row between" style="margin-bottom:24px">
-      <div><a href="#" class="muted" style="text-decoration:none">← 全部相册</a><h2>${esc(g.title)}</h2>
-        <div class="muted">${D.photos.length - cnt('video')} 张照片${cnt('video') ? ` · 影片 ${cnt('video')}` : ''} · ${fmtSize(totalSize)}</div></div>
-      <a class="btn" href="/g/${g.id}" target="_blank">预览客户页面 ↗</a>
+  const tab = (k, t, n) => `<button data-s="${k}" class="${setTab === k ? 'active' : ''}">${t} <span>${n}</span></button>`;
+  $('view').innerHTML = `<div class="wrap">
+    <div class="phead"><div><a class="back" href="#">全部相册</a><h1>${esc(g.title)}</h1>
+        <p>${D.photos.length - cnt('video')} 张照片${cnt('video') ? ` · 影片 ${cnt('video')}` : ''} · ${fmtSize(totalSize)}</p></div>
+      <div class="sharebar" id="shareBar"></div></div>
+    ${g.todos.length ? `<div class="todos gtodo">${g.todos.map((t) => `<button class="todo" data-part="${PART[t.type]}"><span>${esc(T(t.text))}</span></button>`).join('')}</div>` : ''}
     </div>
-
-    ${g.todos.length ? `<div class="panel gtodo">${g.todos.map((t) => `<button class="todo" data-part="${PART[t.type]}"><span><span class="badge warn">待处理</span>${esc(T(t.text))}</span><span class="muted">去处理 →</span></button>`).join('')}</div>` : ''}
-
-    <div class="sharebar" id="shareBar"></div>
     <div id="gtop"></div>
-    <nav class="gtabs" id="gtabs">${Object.entries(PAGES).map(([k, t]) => `<button data-to="${k}">${t}${{ photos: ` <span>${D.photos.length - cnt('video')}</span>`, picks: favIds.size ? ` <span>${favIds.size}</span>` : '', setup: '<i class="badge warn hidden" id="tabDirty">未保存</i>' }[k] || ''}</button>`).join('')}</nav>
+    <div class="local"><nav class="wrap gtabs" id="gtabs">${Object.entries(PAGES).map(([k, t]) => `<button data-to="${k}">${t}${{ photos: ` <span>${D.photos.length - cnt('video')}</span>`, picks: favIds.size ? ` <span>${favIds.size}</span>` : '', setup: '<i class="badge warn hidden" id="tabDirty">未保存</i>' }[k] || ''}</button>`).join('')}</nav></div>
 
-    <section data-page="photos">
-    <div class="panel" id="filePanel">
-      <div class="tabs2">
-        <button data-s="original" class="${setTab === 'original' ? 'active' : ''}">原片（调色后） ${cnt('original')}</button>
-        <button data-s="retouched" class="${setTab === 'retouched' ? 'active' : ''}">精修 ${g.offer_retouch ? cnt('retouched') : '<span class="badge warn">不提供</span>'}</button>
-        <button data-s="video" class="${setTab === 'video' ? 'active' : ''}">影片 ${cnt('video')}</button>
-      </div>
-      ${setTab === 'retouched' ? `<div class="offer">
-        <span>这个相册提供精修吗？</span>
-        <div class="seg" id="offerSeg"><button data-v="1" class="${g.offer_retouch ? 'active' : ''}">提供精修</button><button data-v="0" class="${!g.offer_retouch ? 'active' : ''}">不提供精修</button></div>
-        <span class="muted">${g.offer_retouch ? '客户可以 ♡ 选片、留修图备注、提交选片，精修照片也会显示给客户。' : '客户页面不会出现选片和精修，只能浏览和下载原片。'}</span>
-      </div>` : ''}
+    <section data-page="photos"><div class="wrap sec" id="filePanel">
+      <div class="h"><div class="seg sets" id="sets">${tab('original', '原片', cnt('original'))}${tab('retouched', '精修', g.offer_retouch ? cnt('retouched') : '不提供')}${tab('video', '影片', cnt('video'))}</div>
+        <div class="row ${cnt(setTab) < 2 ? 'hidden' : ''}"><button class="btn small ghost" id="sortEdit">拖动调整顺序</button><select class="pill" id="sortSel" aria-label="照片顺序"><option value="taken">按拍摄时间</option><option value="filename">按文件名</option><option value="manual">手动顺序</option></select></div></div>
+      ${setTab === 'retouched' ? `<label class="offer sw"><span><b>提供精修</b><small>${g.offer_retouch ? '客户可以 ♡ 选片、留修图备注、提交选片，精修照片也会显示给客户。' : '客户页面不会出现选片和精修，只能浏览和下载原片。'}</small></span><input type="checkbox" id="offerSw" ${g.offer_retouch ? 'checked' : ''}></label>` : ''}
       <div id="linkBox"></div>
       <div id="folderBox"></div>
       <div id="videoBox"></div>
-      <div class="drop" id="drop">
-        <div id="dropText">${setTab === 'video' ? '把影片拖到这里，或 <u>点击选择文件</u><br><small>MP4 / MOV，例如婚礼 SDE。同名文件会成为新版本。原档保留给客户下载，另外自动做一份适合在网页播放的</small>' : `把${setTab === 'original' ? '调好色的原片' : '精修好的照片'}拖到这里，或 <u>点击选择文件</u><br><small>JPG / PNG / TIFF / WebP / GIF 动图，同名文件会成为新版本，旧的留在历史里</small>`}</div>
+      <div class="drop ${cnt(setTab) ? 'slim' : ''}" id="drop">
+        <svg viewBox="0 0 24 24"><path d="M12 15.5V4.2M7.6 8.4 12 4l4.4 4.4M4 14.5v3.8A1.7 1.7 0 0 0 5.7 20h12.6a1.7 1.7 0 0 0 1.7-1.7v-3.8"/></svg>
+        <div id="dropText">${setTab === 'video' ? '把影片拖到这里，或 <u>点击选择文件</u><small>MP4 / MOV，例如婚礼 SDE。同名文件会成为新版本。原档保留给客户下载，另外自动做一份适合在网页播放的</small>' : `把${setTab === 'original' ? '调好色的原片' : '精修好的照片'}拖到这里，或 <u>点击选择文件</u><small>JPG / PNG / TIFF / WebP / GIF 动图，同名文件会成为新版本，旧的留在历史里</small>`}</div>
         <div class="progress hidden" id="prog"><i></i></div>
         <input type="file" id="file" multiple accept="${setTab === 'video' ? VIDEO_ACCEPT : 'image/*,' + VIDEO_ACCEPT}" hidden>
       </div>
-      <div class="offer hidden" id="upNote" style="background:#fdf3e6;margin-top:12px"></div>
-      <div class="sortbar">
-        <span>照片顺序</span>
-        <div class="seg" id="sortSeg"><button data-v="taken">按拍摄时间</button><button data-v="filename">按文件名</button><button data-v="manual">手动</button></div>
-        <button class="btn small" id="sortEdit">拖动调整顺序…</button>
-        <span class="muted" id="sortHint"></span>
-      </div>
-      <p class="muted fhint hidden" id="selHint" style="margin:12px 0 0"></p>
+      <div class="offer hot hidden" id="upNote"></div>
+      <p class="hints muted"><span id="selHint"></span><span id="sortHint"></span></p>
       <div class="thumbs" id="thumbs"></div>
       <div class="selbar hidden" id="selBar">
         <span>已选 <b id="selN">0</b> 张</span>
-        <span class="row" id="moveBox"><label>移动到 <select id="moveTo"></select></label><button class="btn small solid" id="moveGo">移动</button></span>
-        <button class="btn small ghost" id="selAll">全选当前</button>
-        <button class="btn small ghost" id="selNone">取消选择</button>
-        <button class="btn small danger" id="delGo">删除…</button>
+        <span class="row" id="moveBox"><select class="pill" id="moveTo" aria-label="移动到"></select></span>
+        <span class="row one" id="oneBox"><button class="btn small" id="oneVer">${setTab === 'video' ? '播放 / ' : ''}版本</button><button class="btn small" id="oneCover">设为封面</button></span>
+        <button class="btn small" id="selAll">全选当前</button>
+        <button class="btn small" id="selNone">取消选择</button>
+        <button class="btn small danger" id="delGo">删除</button>
       </div>
-    </div>
-    </section>
+    </div></section>
 
-    <section data-page="picks">
-    <div class="panel" id="favPanel">
-      <h3>客户选片 <span class="badge ${{ submitted: 'warn', locked: 'ok' }[g.selection_state] || ''}">${SEL[g.selection_state]}${g.submitted_at ? ' · ' + local(g.submitted_at) : ''}</span>${g.offer_retouch ? `<span class="badge ${g.delivered_at ? 'ok' : ''}">精修 ${RET[g.retouch_state]}</span>` : ''}</h3>
-      <div id="favBox"></div>
-    </div>
+    <section data-page="picks"><div class="wrap">
+      <div class="sec" id="favPanel"><h2>客户选片 <span class="badge ${{ submitted: 'warn', locked: 'ok' }[g.selection_state] || ''}">${SEL[g.selection_state]}${g.submitted_at ? ' · ' + local(g.submitted_at) : ''}</span>${g.offer_retouch ? `<span class="badge ${g.delivered_at ? 'ok' : ''}">精修 ${RET[g.retouch_state]}</span>` : ''}</h2>
+        <div id="favBox"></div></div>
+      ${g.offer_retouch && (D.revisions.length || D.photos.some((p) => p.set_name === 'retouched')) ? `<div class="sec" id="revPanel"><h2>精修微调 ${revBadge(g)}</h2>
+        <div id="revBox"></div></div>` : ''}
+    </div></section>
 
-    ${g.offer_retouch && (D.revisions.length || D.photos.some((p) => p.set_name === 'retouched')) ? `<div class="panel" id="revPanel">
-      <h3>精修微调 ${revBadge(g)}</h3>
-      <div id="revBox"></div>
-    </div>` : ''}
-    </section>
-
-    <section data-page="share">
-    <div class="panel" id="sharePanel">
-      <h3>分享给客户</h3>
+    <section data-page="share"><div class="wrap" id="sharePanel">
       <div id="shareBox"></div>
-    </div>
+      <div class="sec split"><div><h2>主客户可以做什么</h2><p class="muted">改了马上生效。亲友链接只能看照片和推荐，不能下载。</p></div>
+        <div class="group">${[['allow_view', '打开相册看照片'], ['allow_select', '选片'], ['allow_download_retouched', '下载精修成片'], ['allow_download_original', '下载原片'], ['allow_download_video', '下载影片']].map(([k, t]) => `<label class="sw">${t}<input type="checkbox" data-flag="${k}" ${g[k] ? 'checked' : ''}></label>`).join('')}</div></div>
+    </div></section>
 
-    <div class="panel">
-      <h3>主客户可以做什么</h3>
-      <div class="row" style="gap:14px 22px;font-size:14px">
-        ${[['allow_view', '打开相册看照片'], ['allow_select', '选片'], ['allow_download_retouched', '下载精修成片'], ['allow_download_original', '下载原片'], ['allow_download_video', '下载影片']].map(([k, t]) => `<label><input type="checkbox" data-flag="${k}" ${g[k] ? 'checked' : ''}> ${t}</label>`).join('')}
-      </div>
-      <p class="muted" style="margin:12px 0 0">勾选后马上生效。亲友链接只能看照片和推荐，不能下载</p>
-    </div>
-    </section>
-
-    <section data-page="setup">
-    <div class="panel">
-      <div class="row between" style="margin-bottom:14px"><h3 style="margin:0">相册设计</h3><a class="muted" href="/g/${g.id}" target="_blank">在新窗口预览效果 ↗</a></div>
+    <section data-page="setup"><div class="wrap">
+      <div class="sec"><div class="h"><h2>相册设计</h2><a href="/g/${g.id}" target="_blank">在新窗口预览效果</a></div>
       <div class="design">
         <div>
-          <div class="dlabel">封面照片 <span class="muted">· 点击图片设置焦点（裁切时保留的位置）</span></div>
+          <div class="dlabel">封面照片</div>
           <div class="focus-wrap">
             <div class="focus wide" id="focusWide"><span class="dot"></span><em>电脑</em></div>
             <div class="focus tall" id="focusTall"><span class="dot"></span><em>手机</em></div>
           </div>
-          <button class="btn small" id="pickCover" style="margin-top:12px">更换封面照片</button>
+          <p class="muted">点照片上最重要的位置，裁切时会保留那里。</p>
+          <button class="btn small" id="pickCover">更换封面照片</button>
         </div>
         <div>
           <div class="dlabel">封面样式</div>
           <div class="opts" data-field="cover_style">${DESIGN_OPTS.cover_style.map(optCard).join('')}</div>
           <div class="dlabel">照片排列</div>
           <div class="opts" data-field="grid_style">${DESIGN_OPTS.grid_style.map(optCard).join('')}</div>
-          <div class="row" style="gap:28px">
+          <div class="pairs">
             <div><div class="dlabel">照片大小</div><div class="seg" data-field="thumb_size"><button data-v="small">小</button><button data-v="regular">标准</button><button data-v="large">大</button></div></div>
             <div><div class="dlabel">照片间距</div><div class="seg" data-field="grid_spacing"><button data-v="regular">标准</button><button data-v="large">宽松</button></div></div>
-          </div>
-          <div class="row" style="gap:28px">
-            <div><div class="dlabel" style="margin-top:22px">主题</div><div class="seg" data-field="theme"><button data-v="auto">跟随品牌</button><button data-v="classic">经典</button><button data-v="modern">现代</button><button data-v="editorial">杂志</button></div></div>
-            <div><div class="dlabel" style="margin-top:22px">客户页面语言</div><div class="seg" data-field="lang"><button data-v="zh">中文</button><button data-v="en">English</button></div></div>
+            <div><div class="dlabel">主题</div><div class="seg" data-field="theme"><button data-v="auto">跟随品牌</button><button data-v="classic">经典</button><button data-v="modern">现代</button><button data-v="editorial">杂志</button></div></div>
+            <div><div class="dlabel">客户页面语言</div><div class="seg" data-field="lang"><button data-v="zh">中文</button><button data-v="en">English</button></div></div>
           </div>
         </div>
-      </div>
-    </div>
+      </div></div>
 
-    <div class="panel">
-      <h3>相册设置</h3>
-      <form id="settings">
-        <div class="grid2">
-          <div class="field"><label>标题</label><input name="title" value="${esc(g.title)}" required></div>
-          <div class="field"><label>副标题</label><input name="subtitle" value="${esc(g.subtitle)}"></div>
-          <div class="field"><label>拍摄日期</label><input name="event_date" type="date" value="${esc(g.event_date)}"></div>
-          <div class="field"><label>可选精修张数（0 = 不限）</label><input name="select_limit" type="number" min="0" value="${g.select_limit}"></div>
-          <div class="field"><label>欢迎文字（封面下面，留空不显示）</label><textarea name="welcome" rows="4" maxlength="500">${esc(g.welcome)}</textarea></div>
-          <div class="field"><label>拍摄故事（留空不显示）</label><textarea name="story" rows="4" maxlength="5000">${esc(g.story)}</textarea></div>
-        </div>
-        <span class="row"><button class="btn solid">保存设置</button><span class="badge warn hidden" id="setDirty">有修改还没保存</span></span>
-      </form>
-    </div>
+      <div class="sec split"><h2>相册设置</h2>
+        <form id="settings">
+          <div class="grid2">
+            <div class="field"><label for="sTitle">标题</label><input id="sTitle" name="title" value="${esc(g.title)}" required></div>
+            <div class="field"><label for="sSub">副标题</label><input id="sSub" name="subtitle" value="${esc(g.subtitle)}"></div>
+            <div class="field"><label for="sDate">拍摄日期</label><input id="sDate" name="event_date" type="date" value="${esc(g.event_date)}"></div>
+            <div class="field"><label for="sLimit">精修张数 <small>0 = 不限</small></label><input id="sLimit" name="select_limit" type="number" min="0" value="${g.select_limit}"></div>
+          </div>
+          <div class="field"><label for="sHi">欢迎文字 <small>在封面下面，留空不显示</small></label><textarea id="sHi" name="welcome" rows="3" maxlength="500">${esc(g.welcome)}</textarea></div>
+          <div class="field"><label for="sStory">拍摄故事 <small>留空不显示</small></label><textarea id="sStory" name="story" rows="5" maxlength="5000">${esc(g.story)}</textarea></div>
+          <div class="row"><button class="btn solid">保存设置</button><span class="badge warn hidden" id="setDirty">有修改还没保存</span></div>
+        </form></div>
 
-    <div class="panel row between"><h3 style="margin:0">归档或删除</h3>
-      <span class="row"><button class="btn small" id="archGallery">${g.archived_at ? '取消归档' : '归档'}</button><button class="btn danger small" id="delGallery">删除相册</button></span>
-    </div>
-    </section>
+      <div class="sec split"><h2>归档或删除</h2>
+        <div class="group">
+          <div class="line flex"><span><b>${g.archived_at ? '已归档' : '归档'}</b><small>从相册列表收起来，客户的链接照常能用</small></span><button class="btn small" id="archGallery">${g.archived_at ? '取消归档' : '归档'}</button></div>
+          <div class="line flex"><span><b>删除相册</b><small>客户的链接会马上打不开，30 天内可以从回收站恢复</small></span><button class="btn small danger" id="delGallery">删除</button></div>
+        </div></div>
+    </div></section>
 
-    <section data-page="stats">
-    <div class="panel" id="galStats"></div>
-    </section>`;
+    <section data-page="stats"><div class="wrap sec" id="galStats"></div></section>`;
 
   document.querySelectorAll('[data-part]').forEach((b) => b.onclick = () => { history.replaceState(null, '', `#${id}/${b.dataset.part}`); route(); });
   renderShare(g);
@@ -739,12 +766,12 @@ async function renderGallery(id, part) {
     try { await api('PATCH', '/api/admin/galleries/' + id, { [c.dataset.flag]: c.checked ? 1 : 0 }); toast('已更新，客户那边马上生效'); } catch (e) { toast(e.message); }
     renderGallery(id);
   });
-  if ($('offerSeg')) $('offerSeg').querySelectorAll('button').forEach((b) => b.onclick = async () => {
-    await api('PATCH', '/api/admin/galleries/' + id, { offer_retouch: +b.dataset.v });
-    toast(+b.dataset.v ? '已开启精修，客户可以选片' : '已关闭精修，客户页面不再显示选片');
+  if ($('offerSw')) $('offerSw').onchange = async (e) => {
+    const on = e.target.checked;
+    try { await api('PATCH', '/api/admin/galleries/' + id, { offer_retouch: on ? 1 : 0 }); toast(on ? '已开启精修，客户可以选片' : '已关闭精修，客户页面不再显示选片'); } catch (err) { toast(err.message); }
     renderGallery(id);
-  });
-  document.querySelectorAll('.tabs2 button').forEach((b) => b.onclick = () => { setTab = b.dataset.s; selected.clear(); renderGallery(id); });
+  };
+  $('sets').querySelectorAll('button').forEach((b) => b.onclick = () => { setTab = b.dataset.s; selected.clear(); renderGallery(id); });
 
   // 选片
   const sugText = (pid) => D.suggestions.filter((x) => x.photo_id === pid).map((x) => `${esc(T(x.name))}${x.note ? '：' + esc(x.note) : ''}`).join('<br>') || '<span class="muted">—</span>';
@@ -755,25 +782,25 @@ async function renderGallery(id, part) {
   const FAV = { all: ['全部', () => true], noted: ['有备注', (f) => f.note], new: ['未读备注', (f) => talk(f.photo_id).some(fresh)], bare: ['还没有成片', (f) => !done.has(f.photo_id)] };
   const favShow = favs.filter(FAV[favFilter][1]);
   const S = (op, text, solid) => `<button class="btn small ${solid ? 'solid' : ''}" data-sel="${op}">${text}</button>`;
-  $('favBox').innerHTML = (g.change_requested_at ? `<div class="offer" style="background:#fdf3e6"><span><b>客户申请修改选片</b>（${local(g.change_requested_at)}）${g.change_request_note ? '：' + esc(g.change_request_note) : ''}</span>${S('unlock', '解锁，让客户修改', 1)}${S('refuse', '不解锁')}</div>`
-    : g.selection_state === 'submitted' ? `<div class="offer"><span>客户提交了 <b>${favs.length}</b> 张。确认后客户不能再申请修改，你可以开始精修。</span>${S('lock', '确认名单，开始精修', 1)}</div>` : '') + (favs.length ? `
-    <p class="muted">客户已选 <b style="color:var(--ink)">${favs.length}</b>${g.select_limit ? ` / ${g.select_limit}` : ''} 张，已有成片 <b style="color:var(--ink)">${g.covered}</b> 张。复制下面的文件名，粘贴到 Lightroom 图库筛选器（文本 → 文件名 → 包含）即可一次筛出所有已选照片。</p>
-    <textarea class="list" readonly id="favNames">${esc(names.join(', '))}</textarea>
-    <div class="row" style="margin:10px 0 20px">
-      <button class="btn small solid" id="copyNames">复制文件名（Lightroom）</button>
-      <button class="btn small" id="csv">下载 CSV（含备注）</button>
-      <a class="btn small" href="/g/${g.id}#download=favorites" target="_blank">打包下载已选原图</a>
-      ${g.submitted_at && !g.change_requested_at ? S('unlock', '解锁，允许客户修改') : ''}
+  $('favBox').innerHTML = (g.change_requested_at ? `<div class="offer hot"><span><b>客户申请修改选片</b>（${local(g.change_requested_at)}）${g.change_request_note ? '：' + esc(g.change_request_note) : ''}</span><span class="row">${S('unlock', '解锁，让客户修改', 1)}${S('refuse', '不解锁')}</span></div>`
+    : g.selection_state === 'submitted' ? `<div class="offer hot"><span>客户提交了 <b>${favs.length}</b> 张。确认后客户不能再申请修改，你可以开始精修。</span>${S('lock', '确认名单，开始精修', 1)}</div>` : '') + (favs.length ? `
+    <p class="lead">客户已选 <b>${favs.length}</b>${g.select_limit ? ` / ${g.select_limit}` : ''} 张，已有成片 <b>${g.covered}</b> 张。</p>
+    <div class="tray names">
+      <b>在 Lightroom 里筛出这些照片</b>
+      <p class="muted">复制文件名，粘贴到图库筛选器：文本 → 文件名 → 包含。</p>
+      <textarea class="list" readonly id="favNames" aria-label="文件名">${esc(names.join(', '))}</textarea>
+      <div class="row"><button class="btn small solid" id="copyNames">复制文件名</button><button class="btn small" id="csv">下载 CSV（含备注）</button><a class="btn small" href="/g/${g.id}#download=favorites" target="_blank">打包下载已选原图</a>
+        ${g.submitted_at && !g.change_requested_at ? S('unlock', '解锁，允许客户修改') : ''}</div>
     </div>
     ${filterBar('fav', FAV, favFilter, favs)}
-    <table><tr><th></th><th>文件名</th><th>备注</th><th>成片</th><th class="hide-sm">亲友推荐</th></tr>
-      ${favShow.map((f) => `<tr><td><img src="/img/${f.photo_id}/thumb" loading="lazy" alt=""></td><td>${esc(f.photo.filename)}</td><td>${chat(f.photo_id, f.note)}</td>
-        <td>${(done.get(f.photo_id) || []).map((p) => `<button class="btn small ghost" data-photo="${p.id}" title="${esc(p.filename)}">✓ 第 ${p.version} 版</button>`).join('') || `<button class="btn small" data-up="${f.photo_id}">上传成片</button>`}</td><td class="hide-sm">${sugText(f.photo_id)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">没有符合的照片</td></tr>'}
+    <table class="ptable"><tr><th></th><th>文件名</th><th>备注</th><th>成片</th>${D.suggestions.length ? '<th class="hide-sm">亲友推荐</th>' : ''}</tr>
+      ${favShow.map((f) => `<tr><td><img src="/img/${f.photo_id}/thumb" loading="lazy" alt=""></td><td>${esc(f.photo.filename)}</td>${chatCell(f.photo_id, f.note)}
+        <td>${(done.get(f.photo_id) || []).map((p) => `<button class="link" data-photo="${p.id}" title="${esc(p.filename)}">✓ 第 ${p.version} 版</button>`).join(' ') || `<button class="btn small" data-up="${f.photo_id}">上传成片</button>`}</td>${D.suggestions.length ? `<td class="hide-sm">${sugText(f.photo_id)}</td>` : ''}</tr>`).join('') || '<tr><td colspan="5" class="muted">没有符合的照片</td></tr>'}
     </table>` : '<p class="muted">客户还没有选择照片。把分享链接发给客户，他们在「全部照片」里点 ♡ 即可选片。</p>') + roundsHtml('selection');
-  if (cnt('retouched') && g.offer_retouch) $('favBox').insertAdjacentHTML('beforeend', `<div class="row" style="border-top:1px solid var(--line);margin-top:16px;padding-top:16px;font-size:13px"><span>${g.delivered_at ? `精修已全部交付（${local(g.delivered_at)}），客户页面会提示「成片已交付」。` : '精修都上传好了吗？标记后客户页面会提示「成片已交付」。'}</span><button class="btn small" id="deliver">${g.delivered_at ? '改回未交付' : '标记全部交付'}</button></div>`);
+  if (cnt('retouched') && g.offer_retouch) $('favBox').insertAdjacentHTML('beforeend', `<div class="offer end"><span>${g.delivered_at ? `精修已全部交付（${local(g.delivered_at)}），客户页面会提示「成片已交付」。` : '精修都上传好了吗？标记后客户页面会提示「成片已交付」。'}</span><button class="btn small" id="deliver">${g.delivered_at ? '改回未交付' : '标记全部交付'}</button></div>`);
   const extra = [...new Set(D.suggestions.map((x) => x.photo_id))].filter((pid) => !favIds.has(pid)).map((pid) => D.photos.find((p) => p.id === pid)).filter(Boolean);
-  if (extra.length) $('favBox').insertAdjacentHTML('beforeend', `<details class="stattable"><summary>亲友推荐了、但主客户没选的 ${extra.length} 张</summary><table>
-    ${extra.map((p) => `<tr><td><img src="/img/${p.id}/thumb" loading="lazy"></td><td>${esc(p.filename)}</td><td>${sugText(p.id)}</td></tr>`).join('')}</table></details>`);
+  if (extra.length) $('favBox').insertAdjacentHTML('beforeend', `<details class="stattable"><summary>亲友推荐了、但主客户没选的 ${extra.length} 张</summary><table class="ptable">
+    ${extra.map((p) => `<tr><td><img src="/img/${p.id}/thumb" loading="lazy" alt=""></td><td>${esc(p.filename)}</td><td>${sugText(p.id)}</td></tr>`).join('')}</table></details>`);
   if (favs.length) {
     $('copyNames').onclick = () => copy($('favNames').value, `已复制 ${favs.length} 个文件名`);
     $('csv').onclick = () => {
@@ -785,9 +812,9 @@ async function renderGallery(id, part) {
   }
   const run = async (method, url, body, msg) => { try { await api(method, url, body); toast(msg); renderGallery(id); } catch (e) { toast(e.message); } };
   $('favBox').querySelectorAll('[data-sel]').forEach((b) => b.onclick = () => run('POST', `/api/admin/galleries/${id}/selection/${b.dataset.sel}`, {}, { lock: '名单已确认', unlock: '已解锁，客户可以修改', refuse: '已处理' }[b.dataset.sel]));
-  if ($('deliver')) $('deliver').onclick = () => {
+  if ($('deliver')) $('deliver').onclick = async () => {
     const miss = favs.filter((f) => !done.has(f.photo_id)).map((f) => f.photo.filename);
-    if (!g.delivered_at && miss.length && !confirm(`客户选的照片里，还有 ${miss.length} 张没有成片：\n${miss.slice(0, 10).join('\n')}${miss.length > 10 ? '\n…' : ''}\n\n还是要标记全部交付吗？`)) return;
+    if (!g.delivered_at && miss.length && !await ask(`还有 ${miss.length} 张没有成片，要标记全部交付吗？\n${miss.slice(0, 10).join('\n')}${miss.length > 10 ? '\n…' : ''}`, { ok: '标记全部交付' })) return;
     run('POST', `/api/admin/galleries/${id}/delivered`, { on: !g.delivered_at }, g.delivered_at ? '已改回未交付' : '已标记全部交付');
   };
 
@@ -801,7 +828,7 @@ async function renderGallery(id, part) {
   // 待关联：找不到对应原片的精修
   if (setTab === 'retouched' && cnt('original')) {
     const open = D.photos.filter((p) => p.set_name === 'retouched' && !p.source_photo_id && p.source_state !== 'none');
-    $('linkBox').innerHTML = open.length ? `<div class="offer" style="display:block"><b>${open.length} 张还没对上原片</b> <span class="muted">· 文件名认不出来，选一下是哪张原片</span>${open.map((p) => `<div class="row" style="margin-top:10px"><img src="/img/${p.id}/thumb?v=${p.v}" alt="" style="width:64px;height:48px;object-fit:cover"><span style="min-width:120px;overflow-wrap:anywhere">${esc(p.filename)}</span><button class="btn small solid" data-photo="${p.id}">选择原片</button><button class="btn small ghost" data-none="${p.id}">没有对应原片</button></div>`).join('')}</div>` : '';
+    $('linkBox').innerHTML = open.length ? `<div class="group unlinked"><div class="line"><b>${open.length} 张还没对上原片</b><small>文件名认不出来，选一下是哪张原片</small></div>${open.map((p) => `<div class="line flex"><span class="row"><img src="/img/${p.id}/thumb?v=${p.v}" alt=""><span>${esc(p.filename)}</span></span><span class="row"><button class="btn small solid" data-photo="${p.id}">选择原片</button><button class="btn small" data-none="${p.id}">没有对应原片</button></span></div>`).join('')}</div>` : '';
     $('linkBox').querySelectorAll('[data-photo]').forEach((b) => b.onclick = () => openPhoto(+b.dataset.photo));
     $('linkBox').querySelectorAll('[data-none]').forEach((b) => b.onclick = () => run('PUT', `/api/admin/photos/${b.dataset.none}/source`, { source_id: null }, '已记下'));
   }
@@ -819,18 +846,18 @@ async function renderGallery(id, part) {
   const coverId = g.cover_photo_id || D.photos.reduce((m, p) => Math.min(m, p.id), Infinity);
   const showFolder = setTab === 'original' && curFolder === 'all' && folders.length;
   $('thumbs').innerHTML = list.map((p) => `
-    <div class="thumb ${p.id === coverId ? 'cover' : ''} ${selected.has(p.id) ? 'sel' : ''}" data-id="${p.id}" style="background-image:url(/img/${p.id}/thumb?v=${p.v})" title="${esc(p.filename)}${p.taken_at ? '\n拍摄：' + p.taken_at.slice(0, 19) : ''}">
-      ${favIds.has(p.id) ? '<span class="fav">♥</span>' : ''}
-      <div class="ops"><button data-ver="${p.id}">${p.kind === 'video' ? '播放 / ' : ''}版本${p.version > 1 ? ' ' + p.version : ''}</button><button data-cover="${p.id}">设为封面</button><button data-del="${p.id}">删除</button></div>
-      ${p.kind === 'video' ? `<span class="kind">▶ ${fmtDur(p.duration)}</span>` : p.kind === 'gif' ? '<span class="kind">GIF</span>' : ''}
+    <div class="thumb ${selected.has(p.id) ? 'sel' : ''}" data-id="${p.id}" title="${esc(p.filename)}${p.taken_at ? '\n拍摄：' + p.taken_at.slice(0, 19) : ''}">
+      <div class="shot">${pic(p)}
+        ${p.id === coverId ? '<span class="cv">封面</span>' : ''}${favIds.has(p.id) ? HEART : ''}${p.kind === 'video' ? `<span class="kind">▶ ${fmtDur(p.duration)}</span>` : p.kind === 'gif' ? '<span class="kind">GIF</span>' : ''}
+        <div class="ops"><button data-ver="${p.id}">${p.kind === 'video' ? '播放 / ' : ''}版本${p.version > 1 ? ' ' + p.version : ''}</button><button data-cover="${p.id}">设为封面</button><button data-del="${p.id}">删除</button></div></div>
       <div class="fn">${showFolder && p.folder_id ? esc(folderById.get(p.folder_id)?.name) + ' · ' : ''}${esc(p.filename)}</div>
-    </div>`).join('') || `<p class="muted">${setTab === 'original' && curFolder !== 'all' ? '这个文件夹还是空的，把照片拖到上面上传，或在「全部」里选中照片移动过来。' : ''}</p>`;
+    </div>`).join('') || (setTab === 'original' && curFolder !== 'all' ? '<p class="muted">这个文件夹还是空的，把照片拖到上面上传，或在「全部」里选中照片移动过来。</p>' : '');
 
   // 点选照片（Shift 连选）→ 批量移动到文件夹、批量删除
   const unit = setTab === 'video' ? '部影片' : '张照片', here = new Set(list.map((p) => p.id));
   for (const x of selected) if (!here.has(x)) selected.delete(x);
-  $('selHint').classList.toggle('hidden', list.length < 2);
-  $('selHint').textContent = setTab === 'original' && folders.length ? '点选照片（按住 Shift 可连选），可以批量移动或删除' : '点选照片（按住 Shift 可连选），可以批量删除';
+  const mouse = matchMedia('(hover: hover)').matches;
+  $('selHint').textContent = list.length < (mouse ? 2 : 1) ? '' : (mouse ? '点选照片（按住 Shift 可连选）' : '点一下照片就能选中') + (setTab === 'original' && folders.length ? '，可以批量移动或删除' : '，可以批量删除');
   {
     let last = null;
     $('thumbs').querySelectorAll('.thumb').forEach((t, i) => t.onclick = (e) => {
@@ -845,16 +872,18 @@ async function renderGallery(id, part) {
       $('thumbs').querySelectorAll('.thumb').forEach((x) => x.classList.toggle('sel', selected.has(+x.dataset.id)));
       updateSelBar();
     });
-    $('moveTo').innerHTML = folders.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('') + '<option value="">未分类</option>';
-    $('moveGo').onclick = async () => {
-      const v = $('moveTo').value;
-      await api('POST', `/api/admin/galleries/${id}/photos/move`, { photo_ids: [...selected], folder_id: v ? +v : null });
-      toast(`已移动 ${selected.size} 张到「${v ? folderById.get(+v).name : '未分类'}」`);
-      selected.clear(); renderGallery(id);
+    $('moveTo').innerHTML = '<option value="-">移动到</option>' + folders.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('') + '<option value="">未分类</option>';
+    $('moveTo').onchange = async (e) => {
+      const v = e.target.value; if (v === '-') return;
+      try {
+        await api('POST', `/api/admin/galleries/${id}/photos/move`, { photo_ids: [...selected], folder_id: v ? +v : null });
+        toast(`已移动 ${selected.size} 张到「${v ? folderById.get(+v).name : '未分类'}」`); selected.clear();
+      } catch (err) { toast(err.message); }
+      renderGallery(id);
     };
     $('delGo').onclick = async () => {
       const ids = [...selected], picked = setTab === 'original' ? list.filter((p) => selected.has(p.id) && favIds.has(p.id)).map((p) => p.filename) : [];
-      if (!confirm(`删除这 ${ids.length} ${unit}？历史版本也会一起删除，不能恢复。${picked.length ? `\n\n客户已经选了其中 ${picked.length} 张：\n${picked.slice(0, 10).join('\n')}${picked.length > 10 ? '\n…' : ''}` : ''}`)) return;
+      if (!await ask(`删除这 ${ids.length} ${unit}？\n历史版本也会一起删除，不能恢复。${picked.length ? `\n\n客户已经选了其中 ${picked.length} 张：\n${picked.slice(0, 10).join('\n')}${picked.length > 10 ? '\n…' : ''}` : ''}`, { ok: '删除', red: 1 })) return;
       $('delGo').disabled = true;
       try { const r = await api('POST', `/api/admin/galleries/${id}/photos/delete`, { photo_ids: ids }); selected.clear(); toast(`已删除 ${r.deleted} ${unit}`); }
       catch (e) { toast(e.message); }
@@ -865,11 +894,11 @@ async function renderGallery(id, part) {
     updateSelBar();
   }
   $('thumbs').querySelectorAll('[data-ver]').forEach((b) => b.onclick = () => openPhoto(+b.dataset.ver));
-  $('thumbs').querySelectorAll('[data-cover]').forEach((b) => b.onclick = async () => {
-    await api('PATCH', '/api/admin/galleries/' + id, { cover_photo_id: +b.dataset.cover, cover_focus: '50% 50%' }); toast('封面已更新'); renderGallery(id);
-  });
+  const setCover = async (pid) => { await api('PATCH', '/api/admin/galleries/' + id, { cover_photo_id: pid, cover_focus: '50% 50%' }); toast('封面已更新'); renderGallery(id); };
+  $('thumbs').querySelectorAll('[data-cover]').forEach((b) => b.onclick = () => setCover(+b.dataset.cover));
+  $('oneVer').onclick = () => openPhoto([...selected][0]); $('oneCover').onclick = () => { const [pid] = selected; selected.clear(); setCover(pid); };
   $('thumbs').querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
-    if (!confirm(setTab === 'video' ? '删除这部影片？历史版本也会一起删除，不能恢复。' : '删除这张照片？历史版本也会一起删除，不能恢复。')) return;
+    if (!await ask(setTab === 'video' ? '删除这部影片？\n历史版本也会一起删除，不能恢复。' : '删除这张照片？\n历史版本也会一起删除，不能恢复。', { ok: '删除', red: 1 })) return;
     await api('DELETE', '/api/admin/photos/' + b.dataset.del); renderGallery(id);
   });
 
@@ -877,16 +906,13 @@ async function renderGallery(id, part) {
   const setList = D.photos.filter((p) => p.set_name === setTab);
   const noTime = setList.filter((p) => !p.taken_at).length;
   const unplaced = g.sort_mode === 'manual' ? setList.filter((p) => p.sort_pos == null).length : 0;
-  $('sortSeg').querySelectorAll('button').forEach((b) => {
-    b.classList.toggle('active', b.dataset.v === g.sort_mode);
-    b.onclick = async () => {
-      if (b.dataset.v === g.sort_mode) return;
-      if (b.dataset.v === 'manual' && setList.every((p) => p.sort_pos == null)) return openSort(id);
-      await api('PATCH', '/api/admin/galleries/' + id, { sort_mode: b.dataset.v });
-      toast({ taken: '已改为按拍摄时间排序', filename: '已改为按文件名排序', manual: '已改为手动顺序' }[b.dataset.v]);
-      renderGallery(id);
-    };
-  });
+  $('sortSel').value = g.sort_mode;
+  $('sortSel').onchange = async (e) => {
+    const v = e.target.value;
+    if (v === 'manual' && setList.every((p) => p.sort_pos == null)) { e.target.value = g.sort_mode; return openSort(id); }
+    try { await api('PATCH', '/api/admin/galleries/' + id, { sort_mode: v }); toast({ taken: '已改为按拍摄时间排序', filename: '已改为按文件名排序', manual: '已改为手动顺序' }[v]); } catch (err) { toast(err.message); }
+    renderGallery(id);
+  };
   $('sortEdit').onclick = () => openSort(id);
   $('sortHint').textContent = setTab === 'video' ? '' : [
     g.sort_mode === 'taken' && noTime ? `${noTime} 张读不到拍摄时间，排在最后` : '',
@@ -923,7 +949,7 @@ async function renderGallery(id, part) {
     drafts.delete(id); toast('已保存'); renderGallery(id);
   };
   $('delGallery').onclick = async () => {
-    if (!confirm(`删除相册「${g.title}」？\n客户的链接会马上打不开。相册会放进回收站 30 天，期间可以恢复。`)) return;
+    if (!await ask(`删除相册「${g.title}」？\n客户的链接会马上打不开。相册会放进回收站 30 天，期间可以恢复。`, { ok: '删除相册', red: 1 })) return;
     await api('DELETE', '/api/admin/galleries/' + id); drafts.delete(id); toast('已放进回收站'); location.hash = '';
   };
   $('archGallery').onclick = async () => { await api('POST', `/api/admin/galleries/${id}/archive`, { on: !g.archived_at }); toast(g.archived_at ? '已取消归档' : '已归档，客户的链接照常能用'); renderGallery(id);
@@ -934,29 +960,32 @@ async function renderGallery(id, part) {
   if (part && part !== 'photo' && (top < 0 || top > innerHeight * .6)) to.scrollIntoView();
 }
 
+const HEART = '<span class="fav"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg></span>';
+const pic = (p) => `<img class="im" src="/img/${p.id}/thumb${p.v ? '?v=' + p.v : ''}" alt="" loading="lazy" decoding="async" draggable="false">`;
+
 // ---------- 状态、对话、轮次 ----------
 const SEL = { closed: '未开放', open: '选片中', submitted: '已提交，待确认', locked: '名单已确认', reopened: '已解锁重选' };
 const RET = { none: '未开始', working: '进行中', partial: '部分交付', delivered: '全部交付' };
 const TWEAK = { open: ['待处理', 'warn'], working: ['处理中', 'warn'], updated: ['已更新，待客户确认', ''], declined: ['无法处理，待客户回应', ''], confirmed: ['客户已确认', 'ok'] };
 const fresh = (m) => m.role === 'owner' && !m.read_at;
 const talk = (pid) => D.messages.filter((m) => m.photo_id === pid);
-function chat(pid, draft) {
+function chatCell(pid, draft) {
   const list = talk(pid);
-  const html = list.map((m) => `<p class="${fresh(m) ? 'new' : m.role === 'system' ? 'sys' : ''}">${m.role === 'admin' ? '<b>你：</b>' : ''}${esc(m.role === 'system' ? T(m.body) : m.body)} <span class="muted">${esc(m.time.slice(5))}</span></p>`).join('');
+  const html = list.map((m) => `<p class="${fresh(m) ? 'new' : m.role === 'system' ? 'sys' : m.role === 'admin' ? 'me' : ''}" ${m.role === 'admin' ? 'title="你的回复"' : ''}>${esc(m.role === 'system' ? T(m.body) : m.body)} <span class="muted">${esc(m.time.slice(5))}</span></p>`).join('');
   const pend = draft && !list.some((m) => m.role === 'owner' && m.body === draft) ? `<p>${esc(draft)} <span class="muted">（还没提交）</span></p>` : '';
-  return `<div class="chat">${html + pend || '<span class="muted">—</span>'}${html || pend ? `<div class="rowops"><button class="btn small ghost" data-reply="${pid}">回复</button></div>` : ''}</div>`;
+  return html || pend ? `<td><div class="chat">${html + pend}<button class="link" data-reply="${pid}">回复</button></div></td>` : '<td class="none muted">—</td>';
 }
 function bindTalk(id) {
   document.querySelectorAll('[data-reply]').forEach((b) => b.onclick = async () => {
-    const body = prompt('回复客户（客户打开这张照片就会看到）：'); if (!body?.trim()) return;
+    const body = await ask('回复客户\n客户打开这张照片就会看到。', { v: '', long: 1, ok: '回复' }); if (!body?.trim()) return;
     try { await api('POST', `/api/admin/galleries/${id}/messages`, { photo_id: +b.dataset.reply, body }); toast('已回复'); renderGallery(id); } catch (e) { toast(e.message); }
   });
   document.querySelectorAll('[data-readall]').forEach((b) => b.onclick = async () => { await api('POST', `/api/admin/galleries/${id}/messages/read`, {}); renderGallery(id); });
 }
-const filterBar = (kind, map, now, list) => `<div class="fbar">${Object.entries(map).map(([k, [t, f]]) => `<button class="fchip ${k === now ? 'active' : ''}" data-kind="${kind}" data-fk="${k}">${t}<span>${list.filter(f).length}</span></button>`).join('')}${list.some(map.new[1]) ? '<button class="btn small ghost" data-readall>备注全部标为已读</button>' : ''}</div>`;
+const filterBar = (kind, map, now, list) => `<div class="fbar">${Object.entries(map).map(([k, [t, f]]) => `<button class="fchip ${k === now ? 'active' : ''}" data-kind="${kind}" data-fk="${k}">${t}<span>${list.filter(f).length}</span></button>`).join('')}${list.some(map.new[1]) ? '<button class="fchip add" data-readall>备注全部标为已读</button>' : ''}</div>`;
 function roundsHtml(kind) {
   const list = D.rounds.filter((r) => r.kind === kind); if (!list.length) return '';
-  return `<details class="stattable" style="margin-top:16px"><summary>每一轮的记录（${list.length}）</summary>${list.map((r) => `<div class="round"><b>第 ${r.number} 轮</b> · ${r.items.length} 张 · ${r.submitted_at ? `${local(r.submitted_at)} ${esc(T(r.actor_name))}提交` : '客户没提交，由你归档'}${r.closed_at ? '' : ' · 目前这一轮'}
+  return `<details class="stattable"><summary>每一轮的记录（${list.length}）</summary>${list.map((r) => `<div class="round"><b>第 ${r.number} 轮</b> · ${r.items.length} 张 · ${r.submitted_at ? `${local(r.submitted_at)} ${esc(T(r.actor_name))}提交` : '客户没提交，由你归档'}${r.closed_at ? '' : ' · 目前这一轮'}
     ${[['added', '新增'], ['removed', '拿掉'], ['renoted', '改了备注']].filter(([k]) => r[k]?.length).map(([k, t]) => `<div class="muted">${t}：${esc(r[k].join('、'))}</div>`).join('')}
     <details><summary>当时的名单</summary>${r.items.map((i) => `<div>${esc(i.filename)}${i.version > 1 ? ` <span class="muted">第 ${i.version} 版</span>` : ''}${i.note ? '：' + esc(i.note) : ''}${i.status && TWEAK[i.status] ? ` <span class="muted">· ${TWEAK[i.status][0]}</span>` : ''}</div>`).join('')}</details></div>`).join('')}</details>`;
 }
@@ -973,63 +1002,60 @@ async function uploadOne(id, f, query) {
     toast(d.unchanged ? '这个文件和现在的一模一样，没有更新' : d.version > 1 ? `已更新到第 ${d.version} 版` : '已上传');
     if ($('photoDlg').open) $('photoDlg').close();
     renderGallery(id);
-  } catch (e) { alert(e.message); }
+  } catch (e) { tell(e.message); }
 }
 async function openPhoto(pid) {
   const p = D.photos.find((x) => x.id === pid), id = D.gallery.id, ret = p.set_name === 'retouched';
   let list; try { list = await api('GET', `/api/admin/photos/${pid}/versions`); } catch (e) { return toast(e.message); }
   const originals = D.photos.filter((x) => x.set_name === 'original'), src = originals.find((x) => x.id === p.source_photo_id);
   const twins = ret && src ? D.photos.filter((x) => x.set_name === 'retouched' && x.source_photo_id === src.id && x.id !== pid) : [];
-  $('photoBox').innerHTML = `<div class="row between" style="margin-bottom:16px"><h2 style="font-size:24px;overflow-wrap:anywhere">${esc(p.filename)}</h2><button class="btn ghost small" id="phClose">关闭</button></div>
+  $('photoBox').innerHTML = `<div class="dhead"><h2>${esc(p.filename)}</h2><button class="x" id="phClose" aria-label="关闭"></button></div>
     ${p.kind === 'video' ? `<video controls playsinline preload="metadata" poster="/img/${p.id}/web?v=${p.v}" src="/img/${p.id}/play?v=${p.v}"></video>` : ''}
-    ${ret && originals.length ? `<div class="dlabel">对应的原片 <span class="muted">· ${src ? (p.source_state === 'auto' ? '按文件名自动配对' : '你指定的') : p.source_state === 'none' ? '没有对应原片' : '还没配对'}</span></div>
-      <div class="row" style="margin-bottom:20px">${src ? `<img src="/img/${src.id}/thumb" alt="" style="width:90px;height:66px;object-fit:cover">` : ''}<input class="inl" id="srcIn" list="srcList" placeholder="输入原片文件名" value="${esc(src?.filename || '')}" aria-label="原片文件名" style="flex:1;min-width:180px"><datalist id="srcList">${originals.map((o) => `<option value="${esc(o.filename)}">`).join('')}</datalist><button class="btn small solid" id="srcSave">保存</button></div>` : ''}
+    ${ret && originals.length ? `<div class="dlabel">对应的原片 <span class="muted">${src ? (p.source_state === 'auto' ? '按文件名自动配对' : '你指定的') : p.source_state === 'none' ? '没有对应原片' : '还没配对'}</span></div>
+      <div class="row pairing">${src ? `<img src="/img/${src.id}/thumb" alt="">` : ''}<input class="inl" id="srcIn" list="srcList" placeholder="输入原片文件名" value="${esc(src?.filename || '')}" aria-label="原片文件名"><datalist id="srcList">${originals.map((o) => `<option value="${esc(o.filename)}">`).join('')}</datalist><button class="btn solid" id="srcSave">保存</button></div>` : ''}
     ${twins.length ? `<div class="offer"><span>同一张原片还有别的成片。如果这张只是重新导出的，可以合并成它的新版本：</span>${twins.map((t) => `<button class="btn small" data-merge="${t.id}">合并到 ${esc(t.filename)}</button>`).join('')}</div>` : ''}
-    <div class="row between"><div class="dlabel" style="margin:0">历史版本</div><button class="btn small" id="verUp">上传新版本…</button></div>
-    ${list.map((v) => `<div class="ver"><img src="/img/v/${v.id}/thumb" alt="第 ${v.version} 版" loading="lazy"><div>第 ${v.version} 版 ${v.current ? '<span class="badge ok">客户看到的</span>' : ''}<br><span class="muted">${esc(v.filename)} · ${fmtSize(v.bytes || 0)} · ${esc(v.time)}</span></div><div class="row"><a class="btn small ghost" href="/img/v/${v.id}/full">下载</a>${v.current ? '' : `<button class="btn small" data-use="${v.id}">改用这版</button>`}</div></div>`).join('')}`;
+    <div class="row between"><h3>历史版本</h3><button class="btn small" id="verUp">上传新版本</button></div>
+    ${list.map((v) => `<div class="ver"><img src="/img/v/${v.id}/thumb" alt="第 ${v.version} 版" loading="lazy"><div><b>第 ${v.version} 版</b> ${v.current ? '<span class="badge ok">客户看到的</span>' : ''}<br><span class="muted">${esc(v.filename)} · ${fmtSize(v.bytes || 0)} · <span class="nowrap">${esc(v.time)}</span></span></div><div class="row"><a class="btn small" href="/img/v/${v.id}/full">下载</a>${v.current ? '' : `<button class="btn small" data-use="${v.id}">改用这版</button>`}</div></div>`).join('')}`;
   if (!$('photoDlg').open) $('photoDlg').showModal();
-  const run = async (m, u, b, msg) => { try { await api(m, u, b); toast(msg); $('photoDlg').close(); renderGallery(id); } catch (e) { alert(e.message); } };
+  const run = async (m, u, b, msg) => { try { await api(m, u, b); toast(msg); $('photoDlg').close(); renderGallery(id); } catch (e) { tell(e.message); } };
   $('phClose').onclick = () => $('photoDlg').close();
   $('verUp').onclick = () => (p.kind === 'video' ? pickFile((f) => { $('photoDlg').close(); uploadVideos(id, [f], pid); }, VIDEO_ACCEPT) : pickFile((f) => uploadOne(id, f, 'replace=' + pid)));
   $('photoDlg').addEventListener('close', () => $('photoBox').querySelector('video')?.pause(), { once: true });
   if ($('srcSave')) $('srcSave').onclick = () => {
     const v = $('srcIn').value.trim().toLowerCase(), hit = originals.filter((o) => o.filename.toLowerCase() === v || o.filename.replace(/\.[^.]+$/, '').toLowerCase() === v);
-    if (hit.length !== 1) return alert(v ? '找不到这个文件名的原片，请从列表里选' : '请输入原片文件名');
+    if (hit.length !== 1) return toast(v ? '找不到这个文件名的原片，请从列表里选' : '请输入原片文件名');
     run('PUT', `/api/admin/photos/${pid}/source`, { source_id: hit[0].id }, '已关联原片');
   };
   $('photoBox').querySelectorAll('[data-use]').forEach((b) => b.onclick = () => run('POST', `/api/admin/photos/${pid}/versions/${b.dataset.use}/use`, {}, '已换成这一版'));
-  $('photoBox').querySelectorAll('[data-merge]').forEach((b) => b.onclick = () => confirm('合并后这张会变成对方的新版本，客户只会看到一张。继续吗？') && run('POST', `/api/admin/photos/${pid}/merge`, { into: +b.dataset.merge }, '已合并'));
+  $('photoBox').querySelectorAll('[data-merge]').forEach((b) => b.onclick = async () => await ask('合并这两张？\n合并后这张会变成对方的新版本，客户只会看到一张。', { ok: '合并' }) && run('POST', `/api/admin/photos/${pid}/merge`, { into: +b.dataset.merge }, '已合并'));
 }
 
 // ---------- 分享链接 ----------
 const dateOnly = (t) => new Date(t.replace(' ', 'T') + 'Z').toLocaleDateString('zh-CN', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: 'long', day: 'numeric' });
-function linkBadge(g) {
-  if (g.link_problem) return `<span class="badge warn">${{ revoked: '链接已停用', expired: '链接已过期', closed: '未开放' }[g.link_problem]}</span>`;
-  if (!g.has_password && !g.expires_at) return '<span class="badge warn">永久公开</span>';
-  return '';
-}
+const linkWarn = (g) => (g.link_problem ? { revoked: '链接已停用', expired: '链接已过期', closed: '未开放' }[g.link_problem] : !g.has_password && !g.expires_at ? '永久公开' : '');
 function renderShare(g) {
   const owner = D.actors.find((a) => a.role === 'owner'), guests = D.actors.filter((a) => a.role === 'guest');
   const pw = g.has_password && freshPw?.id === g.id ? freshPw.pw : '';
-  const row = (a) => `<div class="share" style="margin-bottom:8px"><input readonly value="${shareUrl(a.token)}" aria-label="${esc(T(a.name))}链接">
-    <button class="btn solid" data-copy="${a.id}">复制链接</button><button class="btn" data-regen="${a.id}">重新生成</button>${a.role === 'guest' ? `<button class="btn ghost" data-rm="${a.id}">删除</button>` : ''}</div>`;
+  const row = (a, about) => `<div class="line"><b>${esc(T(a.name))}</b>${about ? `<small>${about}</small>` : ''}<div class="share"><input readonly value="${shareUrl(a.token)}" aria-label="${esc(T(a.name))}链接">
+    <button class="btn small solid" data-copy="${a.id}">复制链接</button><button class="btn small" data-regen="${a.id}">重新生成</button>${a.role === 'guest' ? `<button class="btn small" data-rm="${a.id}">删除</button>` : ''}</div></div>`;
   const live = !g.link_problem || g.link_problem === 'closed';
   const copyLink = (a) => copy(shareUrl(a.token) + (pw ? `\n密码：${pw}` : ''), pw ? '链接和密码已复制' : g.has_password ? '链接已复制（不含密码）' : '链接已复制');
-  $('shareBar').innerHTML = `<button class="btn small solid" id="barCopy">${pw ? '复制客户链接和密码' : '复制客户链接'}</button>
-    <span>${g.link_problem ? linkBadge(g) : g.expires_at ? `有效到 <b>${dateOnly(g.expires_at)}</b>` : '永久有效'}</span>${g.has_password ? '' : '<span class="badge warn">没有密码</span>'}<button class="btn small ghost" id="barMore">更多…</button>`;
+  const until = g.expires_at ? `有效到 <b>${dateOnly(g.expires_at)}</b>` : '永久有效', warn = (t) => `<span class="warn">${t}</span>`;
+  $('shareBar').innerHTML = `<div class="row"><button class="btn solid" id="barCopy">${pw ? '复制客户链接和密码' : '复制客户链接'}</button><a class="btn" href="/g/${g.id}" target="_blank">预览客户页面</a></div>
+    <p>${g.link_problem ? warn(linkWarn(g)) : until}${g.has_password ? '' : ' · ' + warn('没有密码')} · <button class="link" id="barMore">分享设置</button></p>`;
   $('barCopy').onclick = () => copyLink(owner); $('barMore').onclick = () => goPage('share');
   $('shareBox').innerHTML = `
-    <div class="dlabel">主客户链接 <span class="muted">· 可以选片、提交、下载</span></div>${row(owner)}
-    <div class="dlabel" style="margin-top:18px">亲友链接 <span class="muted">· 只能看照片和推荐，不影响主客户的选片</span></div>
-    ${guests.map((a) => `<div class="muted" style="margin-bottom:4px">${esc(T(a.name))}</div>${row(a)}`).join('')}
-    <button class="btn small" id="addGuest">＋ 新增亲友链接</button>
-    <div style="border-top:1px solid var(--line);margin-top:20px;padding-top:16px;display:grid;gap:12px;font-size:14px">
-      <div class="row"><span>${!live ? linkBadge(g) : g.expires_at ? `有效到 <b>${dateOnly(g.expires_at)}</b>` : '<b>永久有效</b>'}</span>
-        <select id="expDays" aria-label="有效期"><option value="">改有效期…</option>${[30, 60, 90, 180, 365].map((d) => `<option value="${d}">从今天起 ${d} 天</option>`).join('')}<option value="forever">永久</option></select>
-        ${g.revoked_at ? '<button class="btn small" id="linkRestore">恢复使用</button>' : '<button class="btn small danger" id="linkRevoke">立即停用全部链接</button>'}</div>
-      <div class="row"><span>${pw ? `访问密码：<b>${freshPw.show ? esc(pw) : '••••••'}</b>` : g.has_password ? '已设密码 <span class="muted">（旧密码要等客户下次输入后才看得到，也可以重设）</span>' : '<span class="badge warn">没有密码</span> 拿到链接的人都能打开'}</span>
-        ${pw ? `<button class="btn small" id="pwShow">${freshPw.show ? '隐藏密码' : '显示密码'}</button>` : ''}<button class="btn small" id="pwSet">${g.has_password ? '重设密码' : '设置密码'}</button>${g.has_password ? '<button class="btn small ghost" id="pwClear">取消密码</button>' : ''}</div>
-    </div>`;
+    <div class="sec split"><div><h2>分享给客户</h2><p class="muted">亲友的推荐只是参考，不影响主客户的选片。</p></div>
+      <div class="group">${row(owner, '可以选片、提交、下载')}${guests.map((a) => row(a, '只能看照片和推荐')).join('')}
+        <div class="line"><button class="btn small" id="addGuest">新增亲友链接</button></div></div></div>
+    <div class="sec split"><h2>有效期和密码</h2>
+      <div class="group">
+        <div class="line flex"><span>${live ? until : warn(linkWarn(g))}</span>
+          <span class="row"><select class="pill" id="expDays" aria-label="有效期"><option value="">改有效期</option>${[30, 60, 90, 180, 365].map((d) => `<option value="${d}">从今天起 ${d} 天</option>`).join('')}<option value="forever">永久</option></select>
+          ${g.revoked_at ? '<button class="btn small solid" id="linkRestore">恢复使用</button>' : '<button class="btn small danger" id="linkRevoke">停用全部链接</button>'}</span></div>
+        <div class="line flex"><span>${pw ? `访问密码：<b class="pin">${freshPw.show ? esc(pw) : '••••••'}</b>` : g.has_password ? '已设密码<small>旧密码要等客户下次输入后才看得到，也可以重设</small>' : warn('没有密码') + '<small>拿到链接的人都能打开</small>'}</span>
+          <span class="row">${pw ? `<button class="btn small" id="pwShow">${freshPw.show ? '隐藏密码' : '显示密码'}</button>` : ''}<button class="btn small" id="pwSet">${g.has_password ? '重设密码' : '设置密码'}</button>${g.has_password ? '<button class="btn small" id="pwClear">移除密码</button>' : ''}</span></div>
+      </div></div>`;
   // 每次打开都重新拿：密码可能在别的电脑上改过
   if (g.has_password) api('GET', `/api/admin/galleries/${g.id}/password`).then((r) => {
     if (D.gallery.id !== g.id || r.password === (pw || null) || !$('shareBox')) return;
@@ -1040,25 +1066,25 @@ function renderShare(g) {
   const act = async (url, body, msg) => { try { await api('POST', url, body || {}); toast(msg); reload(); } catch (e) { toast(e.message); } };
   const byId = (id) => D.actors.find((a) => a.id === +id);
   $('shareBox').querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => copyLink(byId(b.dataset.copy)));
-  $('shareBox').querySelectorAll('[data-regen]').forEach((b) => b.onclick = () => confirm(`重新生成「${T(byId(b.dataset.regen).name)}」的链接？\n旧链接会立即失效，要把新链接再发给对方。`) && act(`/api/admin/actors/${b.dataset.regen}/regenerate`, null, '已换成新链接，旧链接失效'));
-  $('shareBox').querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => confirm(`删除「${T(byId(b.dataset.rm).name)}」的链接？对方会立即打不开，之前的推荐会保留。`) && act(`/api/admin/actors/${b.dataset.rm}/remove`, null, '已删除'));
-  $('addGuest').onclick = () => { const name = prompt('这条链接给谁用？（例如：妈妈、伴娘团）', '亲友'); if (name !== null) act(`/api/admin/galleries/${g.id}/actors`, { name }, '已新增亲友链接'); };
+  $('shareBox').querySelectorAll('[data-regen]').forEach((b) => b.onclick = async () => await ask(`重新生成「${T(byId(b.dataset.regen).name)}」的链接？\n旧链接会立即失效，要把新链接再发给对方。`, { ok: '重新生成', red: 1 }) && act(`/api/admin/actors/${b.dataset.regen}/regenerate`, null, '已换成新链接，旧链接失效'));
+  $('shareBox').querySelectorAll('[data-rm]').forEach((b) => b.onclick = async () => await ask(`删除「${T(byId(b.dataset.rm).name)}」的链接？\n对方会立即打不开，之前的推荐会保留。`, { ok: '删除', red: 1 }) && act(`/api/admin/actors/${b.dataset.rm}/remove`, null, '已删除'));
+  $('addGuest').onclick = async () => { const name = await ask('这条链接给谁用？\n例如：妈妈、伴娘团', { v: '亲友', ok: '新增' }); if (name !== null) act(`/api/admin/galleries/${g.id}/actors`, { name }, '已新增亲友链接'); };
   $('expDays').onchange = (e) => e.target.value && act(`/api/admin/galleries/${g.id}/link`, { action: 'expire', days: e.target.value === 'forever' ? null : +e.target.value }, '有效期已更新');
-  if ($('linkRevoke')) $('linkRevoke').onclick = () => confirm('立即停用这个相册的全部链接？客户和亲友会马上打不开，已打开的页面也不能再下载或提交。之后可以恢复。') && act(`/api/admin/galleries/${g.id}/link`, { action: 'revoke' }, '全部链接已停用');
+  if ($('linkRevoke')) $('linkRevoke').onclick = async () => await ask('停用这个相册的全部链接？\n客户和亲友会马上打不开，已打开的页面也不能再下载或提交。之后可以恢复。', { ok: '停用全部链接', red: 1 }) && act(`/api/admin/galleries/${g.id}/link`, { action: 'revoke' }, '全部链接已停用');
   if ($('linkRestore')) $('linkRestore').onclick = () => act(`/api/admin/galleries/${g.id}/link`, { action: 'restore' }, '链接已恢复');
   $('pwSet').onclick = async () => {
-    const v = prompt('新密码（至少 4 位）。留空会自动产生 6 位数字：', '');
+    const v = await ask(`${g.has_password ? '重设密码' : '设置密码'}\n至少 4 位。留空会自动产生 6 位数字。`, { v: '', ok: '保存' });
     if (v === null) return;
     try { const r = await api('POST', `/api/admin/galleries/${g.id}/password`, v.trim() ? { password: v } : { generate: true }); freshPw = { id: g.id, pw: r.password, show: true }; toast('密码已更新，客户要用新密码重新进入'); reload(); }
     catch (e) { toast(e.message); }
   };
-  if ($('pwClear')) $('pwClear').onclick = () => { if (confirm('取消密码？拿到链接的人都能打开。')) { freshPw = null; act(`/api/admin/galleries/${g.id}/password`, { password: '' }, '已取消密码'); } };
+  if ($('pwClear')) $('pwClear').onclick = async () => { if (await ask('移除密码？\n拿到链接的人都能打开。', { ok: '移除密码', red: 1 })) { freshPw = null; act(`/api/admin/galleries/${g.id}/password`, { password: '' }, '已移除密码'); } };
 }
 
 // ---------- 相册设计 ----------
 const svg = (body) => `<svg viewBox="0 0 80 56">${body}</svg>`;
 const L = (x, y, w, c = '#fff') => `<rect x="${x}" y="${y}" width="${w}" height="3" rx="1.5" fill="${c}"/>`;
-const IMG = '#b9b1a5', INK = '#3a3631';
+const IMG = '#c7c7cc', INK = '#8e8e93';
 const DESIGN_OPTS = {
   cover_style: [
     ['center', '居中', svg(`<rect width="80" height="56" fill="${IMG}"/>${L(22, 36, 36)}${L(30, 43, 20)}`)],
@@ -1113,7 +1139,7 @@ function setupDesign(g) {
   });
   // 更换封面
   $('pickCover').onclick = () => {
-    $('pickGrid').innerHTML = D.photos.map((p) => `<div class="thumb ${p.id === coverId ? 'cover' : ''}" data-id="${p.id}" style="background-image:url(/img/${p.id}/thumb)" title="${esc(p.filename)}"><div class="fn">${p.set_name === 'retouched' ? '精修 · ' : ''}${esc(p.filename)}</div></div>`).join('');
+    $('pickGrid').innerHTML = D.photos.map((p) => `<div class="thumb" data-id="${p.id}" title="${esc(p.filename)}"><div class="shot">${pic(p)}${p.id === coverId ? '<span class="cv">封面</span>' : ''}</div><div class="fn">${p.set_name === 'retouched' ? '精修 · ' : ''}${esc(p.filename)}</div></div>`).join('');
     $('pickGrid').querySelectorAll('.thumb').forEach((t) => t.onclick = async () => {
       $('pickDlg').close();
       await save({ cover_photo_id: +t.dataset.id, cover_focus: '50% 50%' }, '封面已更换');
@@ -1128,6 +1154,7 @@ let curFolder = 'all';          // 'all' | 'none' | 文件夹 id
 const selected = new Set();     // 已点选、准备移动或删除的照片
 function updateSelBar() {
   $('selBar').classList.toggle('hidden', !selected.size);
+  $('oneBox').classList.toggle('hidden', selected.size !== 1);
   $('moveBox').classList.toggle('hidden', setTab !== 'original' || !D.folders.length);
   $('selN').textContent = selected.size;
 }
@@ -1140,20 +1167,15 @@ function renderFolders(id, folders, originals) {
   $('folderBox').innerHTML = `
     <div class="fbar">
       ${chip('all', '全部', originals.length)}
-      ${folders.map((f) => chip(f.id, (f.hidden ? '<i title="客户看不到">隐藏</i>' : '') + esc(f.name), count(f.id), 'draggable="true"')).join('')}
+      ${folders.map((f) => chip(f.id, (f.hidden ? '<i title="客户看不到">隐藏</i>' : '') + esc(f.name), count(f.id), 'draggable="true" title="拖动可以调整顺序"')).join('')}
       ${folders.length && unfiled ? chip('none', '未分类', unfiled) : ''}
-      <button class="fchip add" id="addFolder">＋ 新建文件夹</button>
+      <button class="fchip add" id="addFolder">新建文件夹</button>
     </div>
-    ${cur ? `<div class="fops">
-      <span>文件夹「${esc(cur.name)}」${cur.hidden ? '<b class="badge warn">客户看不到</b>' : ''}</span>
-      <button class="btn small ghost" data-op="rename">改名</button>
-      <button class="btn small ghost" data-op="hide">${cur.hidden ? '对客户公开' : '对客户隐藏'}</button>
-      <button class="btn small ghost" data-op="delete">删除文件夹</button>
-    </div>` : ''}
-    ${folders.length > 1 ? '<p class="muted fhint">拖动文件夹可调整顺序</p>' : ''}`;
+    ${cur ? `<div class="fops"><span>「${esc(cur.name)}」${cur.hidden ? '<span class="badge warn">客户看不到</span>' : ''}</span>
+      <button class="link" data-op="rename">改名</button><button class="link" data-op="hide">${cur.hidden ? '对客户公开' : '对客户隐藏'}</button><button class="link" data-op="delete">删除文件夹</button></div>` : ''}`;
 
   const where = cur ? `「${esc(cur.name)}」` : folders.length ? '「未分类」' : '';
-  if (!uploading) $('dropText').innerHTML = `把调好色的原片拖到这里${where ? `，会上传到${where}` : ''}，或 <u>点击选择文件</u><br><small>JPG / PNG / TIFF / WebP / GIF 动图，同名文件会成为新版本，旧的留在历史里</small>`;
+  if (!uploading) $('dropText').innerHTML = `把调好色的原片拖到这里${where ? `，会上传到${where}` : ''}，或 <u>点击选择文件</u><small>JPG / PNG / TIFF / WebP / GIF 动图，同名文件会成为新版本，旧的留在历史里</small>`;
 
   $('folderBox').querySelectorAll('.fchip[data-key]').forEach((b) => b.onclick = () => {
     const k = b.dataset.key;
@@ -1161,7 +1183,7 @@ function renderFolders(id, folders, originals) {
     selected.clear(); renderGallery(id);
   });
   $('addFolder').onclick = async () => {
-    const name = prompt('新文件夹名称（例如：迎娶、敬茶、合照）');
+    const name = await ask('新建文件夹\n例如：迎娶、敬茶、合照', { v: '', ok: '创建' });
     if (!name?.trim()) return;
     const { id: fid } = await api('POST', `/api/admin/galleries/${id}/folders`, { name });
     curFolder = fid; renderGallery(id);
@@ -1169,14 +1191,14 @@ function renderFolders(id, folders, originals) {
   $('folderBox').querySelectorAll('[data-op]').forEach((b) => b.onclick = async () => {
     const op = b.dataset.op;
     if (op === 'rename') {
-      const name = prompt('文件夹新名称', cur.name);
+      const name = await ask('文件夹新名称', { v: cur.name, ok: '保存' });
       if (!name?.trim() || name === cur.name) return;
       await api('PATCH', '/api/admin/folders/' + cur.id, { name });
     } else if (op === 'hide') {
       await api('PATCH', '/api/admin/folders/' + cur.id, { hidden: !cur.hidden });
       toast(cur.hidden ? '客户现在可以看到这个文件夹' : '已对客户隐藏');
     } else if (op === 'delete') {
-      if (!confirm(`删除文件夹「${cur.name}」？\n里面的 ${count(cur.id)} 张照片不会被删除，会移到「未分类」。`)) return;
+      if (!await ask(`删除文件夹「${cur.name}」？\n里面的 ${count(cur.id)} 张照片不会被删除，会移到「未分类」。`, { ok: '删除文件夹', red: 1 })) return;
       await api('DELETE', '/api/admin/folders/' + cur.id);
       curFolder = 'all';
     }
@@ -1214,11 +1236,11 @@ function openSort(id) {
     ? [...D.folders.map((f) => ({ name: f.name, items: photos.filter((p) => p.folder_id === f.id) })),
        { name: '未分类', items: photos.filter((p) => !p.folder_id) }].filter((x) => x.items.length)
     : [{ name: '', items: photos }];
-  $('sortSet').textContent = `· ${{ original: '原片', retouched: '精修', video: '影片' }[set]} ${photos.length}`;
+  $('sortSet').textContent = `${{ original: '原片', retouched: '精修', video: '影片' }[set]} ${photos.length}`;
   const paint = () => {
     sortables.forEach((s) => s.destroy());
-    $('sortBody').innerHTML = groups.map((gr, gi) => `${gr.name ? `<h4>${esc(gr.name)} · ${gr.items.length}</h4>` : ''}
-      <div class="sortlist" data-g="${gi}">${gr.items.map((p) => `<div class="thumb" data-id="${p.id}" style="background-image:url(/img/${p.id}/thumb)" title="${esc(p.filename)}${p.taken_at ? '\n拍摄：' + p.taken_at.slice(0, 19) : ''}"><span class="n"></span><div class="fn">${esc(p.filename)}</div></div>`).join('')}</div>`).join('');
+    $('sortBody').innerHTML = groups.map((gr, gi) => `${gr.name ? `<h3>${esc(gr.name)} <span>${gr.items.length}</span></h3>` : ''}
+      <div class="sortlist" data-g="${gi}">${gr.items.map((p) => `<div class="thumb" data-id="${p.id}" title="${esc(p.filename)}${p.taken_at ? '\n拍摄：' + p.taken_at.slice(0, 19) : ''}"><div class="shot">${pic(p)}<span class="n"></span></div><div class="fn">${esc(p.filename)}</div></div>`).join('')}</div>`).join('');
     sortables = [...$('sortBody').querySelectorAll('.sortlist')].map((el) => Sortable.create(el, {
       animation: 150, multiDrag: true, selectedClass: 'picked', ghostClass: 'ghost', avoidImplicitDeselect: false,
       scroll: true, scrollSensitivity: 120, scrollSpeed: 18, bubbleScroll: true, onSort: number,
@@ -1263,7 +1285,7 @@ async function uploadVideos(id, files, replace) {
   while ((vnow = vq.shift())) {
     const { file, id: gid } = vnow;
     try { await sendVideo(vnow); toast('影片上传完成，正在处理'); }
-    catch (e) { if (!vnow.stop) alert(`${file.name}：${e.message}`); }
+    catch (e) { if (!vnow.stop) tell(`${file.name}\n${e.message}`); }
     await refreshVideos(gid);
   }
   removeEventListener('beforeunload', block);
@@ -1323,12 +1345,12 @@ function renderVideos(id, list) {
     const text = j.status === 'failed' ? `<span class="bad">${esc(T(j.error))}</span>` : j.status === 'processing' ? (j.percent ? `正在做成网页播放的版本 ${j.percent}%，可以离开这个页面` : '等待处理，可以离开这个页面')
       : mine ? '正在上传…' : `上传中断，停在 ${Math.floor(j.received / j.bytes * 100)}%。再选一次同一个文件，就会接着传`;
     const w = j.status === 'processing' ? j.percent : j.received / j.bytes * 100;
-    return `<div class="vjob" data-job="${j.id}"><div>${esc(j.filename)}<br><small class="muted">${text}</small>${j.status === 'failed' ? '' : `<div class="progress"><i style="width:${w}%"></i></div>`}</div><button class="btn small ghost" data-vdel="${j.id}">${j.status === 'failed' ? '知道了' : '取消'}</button></div>`;
+    return `<div class="vjob" data-job="${j.id}"><div><b>${esc(j.filename)}</b><br><small class="muted">${text}</small>${j.status === 'failed' ? '' : `<div class="progress"><i style="width:${w}%"></i></div>`}</div><button class="btn small" data-vdel="${j.id}">${j.status === 'failed' ? '知道了' : '取消'}</button></div>`;
   };
-  box.innerHTML = (D.videoDone ? '<div class="offer"><span>影片处理好了，刷新后会看到。还没保存的设置请先保存。</span></div>' : '') + list.map(line).join('') + wait.map((t) => `<div class="vjob"><div>${esc(t.file.name)}<br><small class="muted">排队等待上传</small></div></div>`).join('');
+  box.innerHTML = (D.videoDone ? '<div class="offer"><span>影片处理好了，刷新后会看到。还没保存的设置请先保存。</span></div>' : '') + list.map(line).join('') + wait.map((t) => `<div class="vjob"><div><b>${esc(t.file.name)}</b><br><small class="muted">排队等待上传</small></div></div>`).join('');
   box.querySelectorAll('[data-vdel]').forEach((b) => b.onclick = async () => {
     const j = list.find((x) => x.id === b.dataset.vdel);
-    if (j.status !== 'failed' && !confirm('取消这部影片？已经上传的部分会删掉。')) return;
+    if (j.status !== 'failed' && !await ask('不要这部影片了？\n已经上传的部分会删掉。', { ok: '删掉', no: '保留', red: 1 })) return;
     if (vnow?.job === j.id) { vnow.stop = true; vnow.xhr?.abort(); }
     try { await api('DELETE', '/api/admin/videos/' + j.id); } catch {}
     D.videos = D.videos.filter((x) => x.id !== j.id); refreshVideos(id);
@@ -1345,7 +1367,7 @@ function paintProg() {
   $('gtabs').querySelector('[data-to=photos] span').textContent = `↑ ${done}/${total}`;
   if (setTab === 'video') return;
   $('prog').classList.remove('hidden'); $('prog').firstElementChild.style.width = (done / total * 100) + '%';
-  $('dropText').innerHTML = `正在上传 ${done} / ${total}…<br><small>上传过程中请不要关闭页面</small>`;
+  $('dropText').innerHTML = `正在上传 ${done} / ${total}…<small>上传过程中请不要关闭页面</small>`;
 }
 const PHOTO = /\.(jpe?g|png|tiff?|webp|gif)$/i;
 // 上传结果留在页面上，直到按「知道了」：哪些不是照片、哪些没传成功
@@ -1354,7 +1376,7 @@ function paintUpNote(id) {
   box.classList.toggle('hidden', !n); if (!n) return;
   const names = (l) => esc(l.slice(0, 8).join('、')) + (l.length > 8 ? '…' : '');
   box.innerHTML = `<span>${[n.skipped.length ? `<b>${n.skipped.length} 个文件没有上传</b>，因为不是 JPG、PNG、TIFF、WebP 或 GIF（RAW 请先导出成 JPG）：${names(n.skipped)}` : '', n.failed.length ? `<b>${n.failed.length} 张上传失败</b>：${names(n.failed.map((x) => `${x.f.name}（${x.why}）`))}` : ''].filter(Boolean).join('<br>')}</span>
-    ${n.failed.length ? '<button class="btn small solid" id="upRetry">重试失败的照片</button>' : ''}<button class="btn small ghost" id="upOk">知道了</button>`;
+    <span class="row">${n.failed.length ? '<button class="btn small solid" id="upRetry">重试失败的照片</button>' : ''}<button class="btn small" id="upOk">知道了</button></span>`;
   $('upOk').onclick = () => { upNote = null; paintUpNote(id); };
   if ($('upRetry')) $('upRetry').onclick = () => { setTab = n.set; curFolder = n.folder; uploadFiles(id, n.failed.map((x) => x.f)); };
 }
@@ -1419,20 +1441,14 @@ async function renderStats(box, gid) {
   const t = s.totals;
   const devTotal = t.mobile + t.desktop;
   const empty = gid ? !s.all_events : !s.since;
+  const tiles = [['访问次数', t.visits, '30 分钟内重复打开算 1 次'], ['访客人数', t.visitors, '不同的手机 / 电脑'], ['放大查看照片', t.views, '每点开一张算 1 次'], ['下载', t.downloads + t.zips, `整包 ${t.zips} 次 · 单张 ${t.downloads} 张`],
+    ['手机访客', devTotal ? Math.round(t.mobile / devTotal * 100) + '%' : '–', devTotal ? `手机 ${t.mobile} · 电脑 ${t.desktop}` : '暂无']];
   box.innerHTML = `
-    <div class="stathead">
-      <h3>${gid ? '访问数据' : '网站访问数据'}</h3>
-      <div class="seg" data-days>${[7, 30, 90, 365].map((d) => `<button data-v="${d}" class="${d === statDays ? 'active' : ''}">${d === 365 ? '1 年' : d + ' 天'}</button>`).join('')}</div>
-    </div>
-    ${empty ? `<p class="muted" style="margin:-6px 0 16px">还没有访问记录。统计从这个功能上线开始，客户打开${gid ? '这个' : ''}相册后这里就会有数据（你自己登录后台时的浏览不计入）。</p>` : ''}
-    <div class="tiles">
-      <div class="tile2"><span>访问次数</span><b>${t.visits}</b><small>30 分钟内重复打开算 1 次</small></div>
-      <div class="tile2"><span>访客人数</span><b>${t.visitors}</b><small>不同的手机 / 电脑</small></div>
-      <div class="tile2"><span>放大查看照片</span><b>${t.views}</b><small>次</small></div>
-      <div class="tile2"><span>下载</span><b>${t.downloads + t.zips}</b><small>整包 ${t.zips} 次 · 单张 ${t.downloads} 张</small></div>
-      <div class="tile2"><span>手机访客</span><b>${devTotal ? Math.round(t.mobile / devTotal * 100) + '%' : '–'}</b><small>${devTotal ? `手机 ${t.mobile} · 电脑 ${t.desktop}` : '暂无'}</small></div>
-    </div>
-    <div class="dlabel">每天访问次数 <span class="muted">· 把鼠标移到柱子上看详细</span></div>
+    <div class="h"><h2>${gid ? '访问数据' : '网站访问数据'}</h2>
+      <div class="seg" data-days>${[7, 30, 90, 365].map((d) => `<button data-v="${d}" class="${d === statDays ? 'active' : ''}">${d === 365 ? '1 年' : d + ' 天'}</button>`).join('')}</div></div>
+    ${empty ? `<p class="muted">还没有访问记录。统计从这个功能上线开始，客户打开${gid ? '这个' : ''}相册后这里就会有数据（你自己登录后台时的浏览不计入）。</p>` : ''}
+    <div class="nums">${tiles.map(([k, n, more]) => `<div><b>${typeof n === 'number' ? n.toLocaleString('en') : n}</b><span>${k}</span><small>${more}</small></div>`).join('')}</div>
+    <div class="dlabel">每天访问次数</div>
     <div class="chart" data-chart></div>
     <details class="stattable"><summary>查看每日明细表</summary>
       <table><thead><tr><th>日期</th><th class="num">访问</th><th class="num">访客</th><th class="num">查看照片</th><th class="num">下载</th></tr></thead>
@@ -1449,11 +1465,11 @@ async function renderStats(box, gid) {
 }
 function siteStatsExtra(s) {
   const rows = s.galleries.filter((g) => g.visits || g.last_visit);
-  return `<div style="margin-top:24px"><div class="dlabel">各相册（${statDays === 365 ? '1 年' : statDays + ' 天'}内）</div>
-    <table class="rank"><thead><tr><th>相册</th><th class="num">访问</th><th class="num">访客</th><th class="num hide-sm">查看照片</th><th class="num">下载</th><th class="hide-sm">最近一次访问</th></tr></thead>
-    <tbody>${rows.map((g) => `<tr data-id="${g.id}"><td>${esc(g.title)}</td><td class="num">${g.visits}</td><td class="num">${g.visitors}</td><td class="num hide-sm">${g.views}</td><td class="num">${g.downloads}</td><td class="hide-sm muted">${esc(g.last_visit || '–')}</td></tr>`).join('')
+  return `<div class="sub"><h3>各相册（${statDays === 365 ? '1 年' : statDays + ' 天'}内）</h3>
+    <table class="rank"><thead><tr><th>相册</th><th class="num">访问</th><th class="num">访客</th><th class="num hide-sm">查看照片</th><th class="num">下载</th><th class="num hide-sm">最近一次访问</th></tr></thead>
+    <tbody>${rows.map((g) => `<tr data-id="${g.id}"><td>${esc(g.title)}</td><td class="num">${g.visits}</td><td class="num">${g.visitors}</td><td class="num hide-sm">${g.views}</td><td class="num">${g.downloads}</td><td class="num hide-sm muted">${esc(g.last_visit || '–')}</td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">还没有相册被客户打开过</td></tr>'}</tbody></table>
-    ${s.since ? `<p class="muted" style="margin:10px 0 0">从 ${esc(s.since)} 开始统计</p>` : ''}</div>`;
+    ${s.since ? `<p class="muted under">从 ${esc(s.since)} 开始统计</p>` : ''}</div>`;
 }
 const ACTION = {
   gallery_create: '建立相册', password_set: '设置密码', password_clear: '取消密码', auth_fail: '输错密码', auth_blocked: '输错太多次，被暂时锁住',
@@ -1485,30 +1501,30 @@ function auditDetail(r) {
   return r.after && ['select', 'suggest', 'revision_mark'].includes(r.action) ? `备注「${r.after}」` : '';
 }
 const JOB = { preparing: '准备中', ready: '等待下载', done: '已完成', failed: '失败', expired: '已过期' };
-const jobTable = (list) => (list.length ? `<div style="margin-top:24px"><div class="dlabel">打包下载任务 <span class="muted">· 重复点击会合并成同一个任务</span></div><div style="max-height:320px;overflow:auto"><table><thead><tr><th>时间</th><th>谁</th><th>内容</th><th>状态</th></tr></thead><tbody>
-  ${list.map((j) => `<tr><td class="muted" style="white-space:nowrap">${esc(j.time)}</td><td>${esc(T(j.actor_name))}<br><span class="muted">${DEV_LABEL[j.device] || ''}</span></td><td>${esc(T(j.label))}<br><span class="muted">${j.file_count} 张 · ${fmtSize(j.total_bytes)}</span></td>
+const jobTable = (list) => (list.length ? `<div class="sub"><h3>打包下载任务 <small>重复点击会合并成同一个任务</small></h3><div class="scroll"><table><thead><tr><th>时间</th><th>谁</th><th>内容</th><th>状态</th></tr></thead><tbody>
+  ${list.map((j) => `<tr><td class="muted nowrap">${esc(j.time)}</td><td>${esc(T(j.actor_name))}<br><span class="muted">${DEV_LABEL[j.device] || ''}</span></td><td>${esc(T(j.label))}<br><span class="muted">${j.file_count} 张 · ${fmtSize(j.total_bytes)}</span></td>
     <td><span class="badge ${j.status === 'done' ? 'ok' : j.status === 'failed' ? 'warn' : ''}">${JOB[j.status]}</span>${j.parts > 1 ? ` <span class="muted">${j.sent}/${j.parts} 卷</span>` : ''}<br><span class="muted">${[j.done, j.error && esc(T(j.error)), j.interrupted && `中途断线 ${j.interrupted} 次`, j.clicks > 1 && `点了 ${j.clicks} 次`].filter(Boolean).join(' · ')}</span></td></tr>`).join('')}</tbody></table></div></div>` : '');
-const auditTable = (list) => `<details class="stattable" style="margin-top:20px"><summary>完整时间线（最近 ${list.length} 条）</summary><div style="max-height:420px;overflow:auto"><table><tbody>
-  ${list.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td style="white-space:nowrap">${esc(T(r.actor_name))}</td><td>${ACTION[r.action] || esc(r.action)} ${esc(r.filename || '')} <span class="muted">${esc(auditDetail(r))}</span></td></tr>`).join('') || '<tr><td class="muted">暂无</td></tr>'}</tbody></table></div></details>`;
+const auditTable = (list) => `<details class="stattable"><summary>完整时间线（最近 ${list.length} 条）</summary><div class="scroll"><table><tbody>
+  ${list.map((r) => `<tr><td class="muted nowrap">${esc(r.time)}</td><td class="nowrap">${esc(T(r.actor_name))}</td><td>${ACTION[r.action] || esc(r.action)} ${esc(r.filename || '')} <span class="muted">${esc(auditDetail(r))}</span></td></tr>`).join('') || '<tr><td class="muted">暂无</td></tr>'}</tbody></table></div></details>`;
 function galleryStatsExtra(s) {
   return `
-    <p class="muted" style="margin:16px 0 0">${s.first_visit ? `客户第一次打开：<b style="color:var(--ink)">${esc(s.first_visit)}</b> · 最近一次：<b style="color:var(--ink)">${esc(s.last_visit)}</b> · 累计访问 ${s.all_visits} 次、${s.all_visitors} 位访客` : '客户还没有打开过这个相册'}</p>
+    <p class="muted under">${s.first_visit ? `客户第一次打开：${esc(s.first_visit)} · 最近一次：${esc(s.last_visit)} · 累计访问 ${s.all_visits} 次、${s.all_visitors} 位访客` : '客户还没有打开过这个相册'}</p>
     <div class="cols2">
-      <div><div class="dlabel">被放大看最多的照片 <span class="muted">（累计）</span></div>
-        ${s.top_photos.length ? `<div class="topph">${s.top_photos.map((p) => `<div class="thumb" style="background-image:url(/img/${p.id}/thumb)" title="${esc(p.filename)}"><div class="fn">👁 ${p.views}${p.downloads ? ` · ⬇ ${p.downloads}` : ''}</div></div>`).join('')}</div>` : '<p class="muted">暂无</p>'}</div>
-      <div><div class="dlabel">最近动态</div>
-        ${s.recent.length ? `<div style="max-height:320px;overflow:auto"><table><tbody>${s.recent.map((r) => `<tr><td class="muted" style="white-space:nowrap">${esc(r.time)}</td><td>${TYPE_LABEL[r.type] || r.type}${r.type.startsWith('zip') ? ` <span class="muted">${esc(T(r.detail))}</span>` : r.type === 'download' ? ` <span class="muted">${esc(r.filename || '')}</span>` : ''}</td><td class="muted">${DEV_LABEL[r.device] || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">暂无</p>'}</div>
+      <div><h3>被放大看最多的照片</h3>
+        ${s.top_photos.length ? `<div class="topph">${s.top_photos.map((p) => `<div class="thumb" title="${esc(p.filename)}">${pic(p)}<div class="fn">看 ${p.views} 次${p.downloads ? ` · 下载 ${p.downloads}` : ''}</div></div>`).join('')}</div>` : '<p class="muted">暂无</p>'}</div>
+      <div><h3>最近动态</h3>
+        ${s.recent.length ? `<div class="scroll"><table><tbody>${s.recent.map((r) => `<tr><td class="muted nowrap">${esc(r.time)}</td><td>${TYPE_LABEL[r.type] || r.type}${r.type.startsWith('zip') ? ` <span class="muted">${esc(T(r.detail))}</span>` : r.type === 'download' ? ` <span class="muted">${esc(r.filename || '')}</span>` : ''}</td><td class="muted num nowrap">${DEV_LABEL[r.device] || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">暂无</p>'}</div>
     </div>${jobTable(s.jobs)}${auditTable(s.audit)}`;
 }
 // 每日柱状图（单一系列：访问次数），悬停显示当天全部数字
 function drawBars(el, daily) {
-  const W = Math.max(300, el.clientWidth || 800), H = innerWidth < 760 ? 170 : 200, L = 30, R = 6, T = 10, B = 22;
+  const W = Math.max(280, el.clientWidth || 800), H = innerWidth < 760 ? 180 : 230, L = 30, R = 0, T = 10, B = 26;
   const max = Math.max(1, ...daily.map((d) => d.visits));
   const step = max <= 4 ? 1 : Math.ceil(max / 4 / (max > 20 ? 5 : 1)) * (max > 20 ? 5 : 1);
   const top = Math.ceil(max / step) * step;
   const y = (v) => T + (H - T - B) * (1 - v / top);
   const bw = (W - L - R) / daily.length;
-  const gap = Math.min(2, bw * 0.2);
+  const thick = Math.min(24, bw - Math.min(2, bw * 0.2)); // 柱子最多 24px 粗，只看 7 天时也不会变成大方块
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
@@ -1525,8 +1541,8 @@ function drawBars(el, daily) {
     const h = y(0) - y(d.visits);
     const hit = add('rect', { x, y: T, width: bw, height: H - T - B, fill: 'transparent', class: 'hit' });
     if (d.visits) {
-      const r = Math.min(4, (bw - gap) / 2, h);
-      const x0 = x + gap / 2, x1 = x + bw - gap / 2, y0 = y(d.visits), yb = y(0);
+      const r = Math.min(4, thick / 2, h);
+      const x0 = x + (bw - thick) / 2, x1 = x0 + thick, y0 = y(d.visits), yb = y(0);
       add('path', { class: 'bar', d: `M${x0},${yb} V${y0 + r} Q${x0},${y0} ${x0 + r},${y0} H${x1 - r} Q${x1},${y0} ${x1},${y0 + r} V${yb} Z`, 'pointer-events': 'none' });
     } else add('rect', { x, y: 0, width: 0, height: 0, class: 'bar' }); // 占位，保持 hit + bar 的相邻关系
     if (labelIdx.has(i)) add('text', { x: x + bw / 2, y: H - 6, 'text-anchor': i === 0 ? 'start' : i === daily.length - 1 ? 'end' : 'middle' }, d.day.slice(5).replace('-', '/'));
@@ -1563,27 +1579,25 @@ function renderRevisions(g) {
   const REV = { all: ['全部', () => true], todo: ['待处理', todo], new: ['未读留言', (r) => talk(r.photo_id).some(fresh)], wait: ['待客户确认', (r) => r.status === 'updated' || r.status === 'declined'], done: ['已确认', (r) => r.status === 'confirmed'] };
   const show = list.filter(REV[revFilter][1]);
   $('revBox').innerHTML = (list.length ? `
-    <p class="muted">改好后上传同名文件，或按「上传新版」（文件名可以不同），会自动变成「已更新」并请客户确认。</p>
-    ${pend.length ? `<textarea class="list" readonly id="revNames">${esc(names.join(', '))}</textarea>` : ''}
-    <div class="row" style="margin:10px 0 20px">
-      ${pend.length ? `<button class="btn small solid" id="copyRev">复制待调整文件名（Lightroom）</button>` : ''}
-      ${g.revision_submitted_at ? `<button class="btn small" id="revUnlock">解锁，允许客户修改</button>` : ''}
-      <button class="btn small" id="revReset">归档本轮并开始下一轮</button>
+    <p class="lead">改好后上传同名文件，或按「上传新版」（文件名可以不同），会自动变成「已更新」并请客户确认。</p>
+    <div class="tray names">
+      ${pend.length ? `<b>还要调整的 ${pend.length} 张</b><textarea class="list" readonly id="revNames" aria-label="文件名">${esc(names.join(', '))}</textarea>` : ''}
+      <div class="row">${pend.length ? '<button class="btn small solid" id="copyRev">复制文件名</button>' : ''}${g.revision_submitted_at ? '<button class="btn small" id="revUnlock">解锁，允许客户修改</button>' : ''}<button class="btn small" id="revReset">归档本轮并开始下一轮</button></div>
     </div>
     ${filterBar('rev', REV, revFilter, list)}
-    <table><tr><th></th><th>文件名</th><th>对话</th><th>状态</th></tr>
-      ${show.map((r) => `<tr><td><img src="/img/${r.photo_id}/thumb?v=${r.photo.v}" loading="lazy" alt=""></td><td>${esc(r.photo.filename)}<br><button class="btn small ghost" data-photo="${r.photo_id}" style="padding-left:0">第 ${r.photo.version} 版</button></td><td>${chat(r.photo_id, todo(r) ? r.note : '')}</td>
-        <td><span class="badge ${TWEAK[r.status][1]}">${TWEAK[r.status][0]}</span>${todo(r) ? `<div class="rowops"><button class="btn small" data-newver="${r.photo_id}">上传新版</button>${r.status === 'open' ? `<button class="btn small ghost" data-st="working" data-id="${r.photo_id}">开始处理</button>` : ''}<button class="btn small ghost" data-st="declined" data-id="${r.photo_id}">无法处理</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">没有符合的照片</td></tr>'}
+    <table class="ptable"><tr><th></th><th>文件名</th><th>对话</th><th>状态</th></tr>
+      ${show.map((r) => `<tr><td><img src="/img/${r.photo_id}/thumb?v=${r.photo.v}" loading="lazy" alt=""></td><td>${esc(r.photo.filename)}<br><button class="link" data-photo="${r.photo_id}">第 ${r.photo.version} 版</button></td>${chatCell(r.photo_id, todo(r) ? r.note : '')}
+        <td><span class="badge ${TWEAK[r.status][1]}">${TWEAK[r.status][0]}</span>${todo(r) ? `<div class="rowops"><button class="btn small" data-newver="${r.photo_id}">上传新版</button>${r.status === 'open' ? `<button class="btn small" data-st="working" data-id="${r.photo_id}">开始处理</button>` : ''}<button class="btn small" data-st="declined" data-id="${r.photo_id}">无法处理</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">没有符合的照片</td></tr>'}
     </table>` : '<p class="muted">客户还没有提出微调。客户在相册的「精修」里，可以对每张照片点 ✎「需要微调」并写下想改的地方，然后提交。</p>') + roundsHtml('tweak');
   if ($('copyRev')) $('copyRev').onclick = () => copy($('revNames').value, `已复制 ${pend.length} 个文件名`);
   $('revBox').querySelectorAll('[data-st]').forEach((b) => b.onclick = async () => {
     let body = '';
-    if (b.dataset.st === 'declined') { body = prompt('告诉客户为什么没办法处理：'); if (!body?.trim()) return; }
+    if (b.dataset.st === 'declined') { body = await ask('告诉客户为什么没办法处理', { v: '', long: 1, ok: '发送' }); if (!body?.trim()) return; }
     try { await api('POST', `/api/admin/galleries/${id}/revisions/${b.dataset.id}`, { status: b.dataset.st, body }); toast('已更新状态'); renderGallery(id); } catch (e) { toast(e.message); }
   });
   if ($('revUnlock')) $('revUnlock').onclick = async () => { await api('POST', `/api/admin/galleries/${id}/revisions/unlock`); toast('已解锁，客户可以继续修改微调需求'); renderGallery(id); };
   if ($('revReset')) $('revReset').onclick = async () => {
-    if (!confirm(`把这一轮收进记录，让客户从头提新的微调？${pend.length ? `\n还有 ${pend.length} 张没处理完，也会一起归档。` : ''}\n照片、对话和这一轮的名单都会保留。`)) return;
+    if (!await ask(`归档这一轮，让客户从头提新的微调？${pend.length ? `\n还有 ${pend.length} 张没处理完，也会一起归档。` : ''}\n照片、对话和这一轮的名单都会保留。`, { ok: '归档本轮' })) return;
     await api('POST', `/api/admin/galleries/${id}/revisions/reset`); toast('已归档，可以开始下一轮'); renderGallery(id);
   };
 }
