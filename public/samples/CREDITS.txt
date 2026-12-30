@@ -1,26 +1,23 @@
 Sample photos on the home page.
-All from StockSnap.io, released under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+All released under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/): from StockSnap.io, or from Unsplash before June 2017 as kept on Wikimedia Commons.
 Cropped and resized. Credit is not required, but thank you to the photographers:
 
-hero.webp     "People Girl" by Chirobocea Nicu  https://stocksnap.io/photo/people-girl-O0XSTF5R0Y
-phone1.webp   "Bouquet Flowers" by Freestocks.org  https://stocksnap.io/photo/bouquet-flowers-AHMW06F5B5
-phone2.webp   "Woman Girl" by Sweet Ice Cream Photography  https://stocksnap.io/photo/woman-girl-POC1RHD3VT
-phone3.webp   "Bride Groom" by Tom Pumford  https://stocksnap.io/photo/bride-groom-DTKNL1GBYT
-phone4.webp   "Flower Pink" by Chuttersnap  https://stocksnap.io/photo/flower-pink-1MVOGI709K
-phone5.webp   "Wedding Couple" by Jeremy Wong  https://stocksnap.io/photo/wedding-couple-YJHZWANTEG
-phone6.webp   "Wedding Marriage" by Brooke Cagle  https://stocksnap.io/photo/wedding-marriage-AWWAO1EU0V
-note1.webp    "Couple Love" by Vladimir Kudinov  https://stocksnap.io/photo/couple-love-FP4R72OQII
-note2.webp    "Wedding Couple" by Drew Coffman  https://stocksnap.io/photo/wedding-couple-2BJEGE3LJ4
-cover.webp    "Bouquet Flower" by Jose Alfredo Lerma Contreras  https://stocksnap.io/photo/bouquet-flower-J3W0HHWGDV
-album1.webp   "Wedding Couple" by Jeremy Wong  https://stocksnap.io/photo/wedding-couple-YJHZWANTEG
-album2.webp   "Wedding Marriage" by Brooke Cagle  https://stocksnap.io/photo/wedding-marriage-AWWAO1EU0V
-album3.webp   "Wedding Couple" by Drew Coffman  https://stocksnap.io/photo/wedding-couple-2BJEGE3LJ4
-album4.webp   "Bride Groom" by Tom Pumford  https://stocksnap.io/photo/bride-groom-DTKNL1GBYT
-album5.webp   "Flower Pink" by Chuttersnap  https://stocksnap.io/photo/flower-pink-1MVOGI709K
-album6.webp   "Woman Girl" by Sweet Ice Cream Photography  https://stocksnap.io/photo/woman-girl-POC1RHD3VT
-album7.webp   "Bouquet Flowers" by Freestocks.org  https://stocksnap.io/photo/bouquet-flowers-AHMW06F5B5
-album8.webp   "Wedding Flowers" by Beauty and Fashion  https://stocksnap.io/photo/wedding-flowers-GJQGLWOMOY
-album9.webp   "Weddingdress Bride" by Tom Pumford  https://stocksnap.io/photo/weddingdress-bride-UIG1GFIPTO
-album10.webp  "Bride Wedding" by Scott Webb  https://stocksnap.io/photo/bride-wedding-121CFQQ5ZM
-album11.webp  "People Woman" by freestockpro.com  https://stocksnap.io/photo/people-woman-WNWIE8JMW3
-album12.webp  "Couple Walking" by Chirobocea Nicu  https://stocksnap.io/photo/couple-walking-6YM99A9A8U
+cover.webp    "Wedding Marriage" by Brooke Cagle  https://stocksnap.io/photo/wedding-marriage-AWWAO1EU0V
+wide.webp     "Kissing during the sunset (Unsplash)" by Pablo Heimplatz  https://commons.wikimedia.org/wiki/File:Kissing_during_the_sunset_(Unsplash).jpg
+veil.webp     "People Girl" by Chirobocea Nicu  https://stocksnap.io/photo/people-girl-O0XSTF5R0Y
+gown.webp     "Bride Groom" by Studio 7042  https://stocksnap.io/photo/bride-groom-ZSG4QPA1QE
+clouds.webp   "London wedding blue sky clouds (Unsplash)" by Scott Webb  https://commons.wikimedia.org/wiki/File:London_wedding_blue_sky_clouds_(Unsplash).jpg
+sand.webp     "Woman Girl" by Sweet Ice Cream Photography  https://stocksnap.io/photo/woman-girl-POC1RHD3VT
+rings.webp    "Wedding Couple" by Drew Coffman  https://stocksnap.io/photo/wedding-couple-2BJEGE3LJ4
+tulips.webp   "People Girl" by Artsy Vibes  https://stocksnap.io/photo/people-girl-71Q7M7O6Q8
+blush.webp    "Flower Pink" by Chuttersnap  https://stocksnap.io/photo/flower-pink-1MVOGI709K
+bouquet.webp  "Bouquet Flower" by Jose Alfredo Lerma Contreras  https://stocksnap.io/photo/bouquet-flower-J3W0HHWGDV
+beach.webp    "Couple on the beach (Unsplash)" by Scott Webb  https://commons.wikimedia.org/wiki/File:Couple_on_the_beach_(Unsplash).jpg
+garden.webp   "Bride Dress" by Pro Image Photography  https://stocksnap.io/photo/bride-dress-DEM8X1LW8D
+steps.webp    "Heel White" by Anne Edgar  https://stocksnap.io/photo/heel-white-HYIGPGAO26
+window.webp   "Grass Cloud" by Anne Edgar  https://stocksnap.io/photo/grass-cloud-XUHPHMGXBX
+hands.webp    "11 (Unsplash)" by Alvin Mahmudov  https://commons.wikimedia.org/wiki/File:11_(Unsplash).jpg
+ribbon.webp   "Wedding Couple" by Jeremy Wong  https://stocksnap.io/photo/wedding-couple-YJHZWANTEG
+embrace.webp  "Bouquet Flowers" by Freestocks.org  https://stocksnap.io/photo/bouquet-flowers-AHMW06F5B5
+sky.webp      "London wedding blue sky clouds (Unsplash)" by Scott Webb  https://commons.wikimedia.org/wiki/File:London_wedding_blue_sky_clouds_(Unsplash).jpg
+shore.webp    "Walking aside the waves (Unsplash)" by Alice Donovan Rouse  https://commons.wikimedia.org/wiki/File:Walking_aside_the_waves_(Unsplash).jpg

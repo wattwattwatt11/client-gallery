@@ -130,6 +130,6 @@ By submitting a pull request, you agree that your contribution is licensed under
 
 ## License
 
-[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). The sample photos in `public/samples` are CC0 from StockSnap ([credits](public/samples/CREDITS.txt)).
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). The sample photos in `public/samples` are CC0 photos from StockSnap and Wikimedia Commons ([credits](public/samples/CREDITS.txt)).
 
 You may use, modify and self-host this software freely. If you run a **modified** version as a service for other people, you must make your modified source code available to those users under the same license.

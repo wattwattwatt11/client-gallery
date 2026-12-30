@@ -1,7 +1,33 @@
-// 注册、忘记密码等表单
+// 公开页面：首页的动态，注册、忘记密码等表单
 (() => {
   const en = document.documentElement.lang === 'en', form = document.querySelector('[data-form]');
   const lang = document.querySelector('[data-keep]'); if (lang && location.hash) lang.href += location.hash; // 换语言时保留链接里的确认码
+  // 首页往下滑时，内容轻轻浮上来。本来就看得到的不动；系统设了减少动态效果也不动
+  const rise = document.querySelectorAll('.rise');
+  if (rise.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const show = (el) => { el.classList.remove('wait'); el.classList.add('seen'); io.unobserve(el); };
+    const io = new IntersectionObserver((list) => {
+      list.forEach((e) => { if (e.isIntersecting) show(e.target); });
+      rise.forEach((el) => { if (el.classList.contains('wait') && el.getBoundingClientRect().bottom < 0) show(el); }); // 直接跳到下面时，中间跳过的也一起显示
+    }, { rootMargin: '0px 0px -3% 0px' });
+    rise.forEach((el) => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('wait'); io.observe(el); } });
+  }
+  // 主题那一段：设备停在画面中间，里面的相册从封面滑到最后一张。减少动态效果或窗口太矮时不停留，封面和照片各露一半
+  const track = document.querySelector('.track');
+  if (track) {
+    const pin = track.firstElementChild, albums = track.querySelectorAll('.album'); let wait = 0;
+    track.classList.add('go');
+    const begin = () => parseFloat(getComputedStyle(pin).top) || 0;
+    const move = () => {
+      wait = 0;
+      const room = track.offsetHeight - pin.offsetHeight, done = room > 9 ? ((begin() - track.getBoundingClientRect().top) / room - .06) / .86 : .38;
+      albums.forEach((el) => { const box = el.parentElement; if (box.offsetHeight) el.style.transform = `translateY(${-Math.round(Math.min(1, Math.max(0, done)) * (el.offsetTop + el.offsetHeight - box.clientHeight))}px)`; });
+    };
+    const ask = () => { wait = wait || requestAnimationFrame(move); };
+    addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); move();
+    // 换主题时回到封面，三种封面的分别才看得出来
+    track.addEventListener('change', () => { ask(); const y = track.getBoundingClientRect().top - begin(); if (y < 0 && track.offsetHeight > pin.offsetHeight + 9) scrollBy(0, y); });
+  }
   if (!form) return;
   const kind = form.dataset.form, err = form.querySelector('.err'), btn = form.querySelector('[type=submit]'), done = document.querySelector('.done');
   const EN = {

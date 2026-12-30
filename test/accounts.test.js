@@ -189,11 +189,23 @@ test('公开页面中英文都齐，注册表单的错误都有英文', async ()
   }
 });
 
-test('没有示范相册时，首页用内建照片：都打得开，也都写了出处', () => {
-  const site = require('../lib/site.js'), dir = path.join(__dirname, '../public/samples');
-  const html = site.render('home', { lang: 'zh', open: true, seats: 5, quota_gb: 5, site_name: 'X', photos: [], path: '/' });
-  const used = [...html.matchAll(/src="\/samples\/([\w]+\.webp)\?v=[0-9a-f]{8}"/g)].map((m) => m[1]);
-  assert.equal(used.length, 22); assert.equal((html.match(/<img /g) || []).length, 22);
-  const credits = fs.readFileSync(path.join(dir, 'CREDITS.txt'), 'utf8');
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.webp'))) assert.ok(used.includes(f) && credits.includes(f), f);
+test('没有示范相册时，首页用内建照片：每张都打得开、都用到、都写了出处', () => {
+  const site = require('../lib/site.js'), dir = path.join(__dirname, '../public/samples'), credits = fs.readFileSync(path.join(dir, 'CREDITS.txt'), 'utf8');
+  const render = (lang, photos = []) => site.render('home', { lang, open: true, seats: 5, quota_gb: 5, site_name: 'X', photos, demo: photos.length ? 'tok' : '', path: '/' });
+  const imgs = (html) => (html.match(/<img /g) || []).length;
+  for (const lang of ['zh', 'en']) {
+    const html = render(lang), used = [...html.matchAll(/src="\/samples\/(\w+\.webp)\?v=[0-9a-f]{8}"/g)].map((m) => m[1]);
+    assert.equal(used.length, imgs(html)); // 没有别处来的图
+    assert.deepEqual([...new Set(used)].sort(), fs.readdirSync(dir).filter((x) => x.endsWith('.webp')).sort());
+    for (const f of new Set(used)) assert.ok(credits.includes(f), f);
+    for (const [, id] of html.matchAll(/href="#([\w-]+)"/g)) assert.ok(html.includes(`id="${id}"`), id); // 图标和页内链接都指得到
+    assert.equal(html.match(/<h1>/g).length, 1); assert.equal(html.match(/name="look"/g).length, 3);
+  }
+  // 站长指定的相册不管几张都排得出来，不会混进内建照片
+  for (const [n, wide] of [[1, 960], [5, 960], [18, 960], [4, 2400], [3, 500]]) {
+    const html = render('zh', Array.from({ length: n }, (_, i) => ({ src: `/i/tok/${i}/`, v: 'a', w: i % 3 ? wide : 640, h: i % 3 ? 640 : 960 })));
+    const rows = html.split('class="mac"')[1].split('class="base"')[0].split('class="rows"').slice(1).map((x) => [...x.matchAll(/--r:([\d.]+)/g)].reduce((a, m) => a + +m[1], 0));
+    assert.equal(rows.length, 3); assert.ok(rows.every((x) => x > 3.4), rows.join()); // 笔记本里每一行都排满，最后一行不会剩一张特别大的
+    assert.equal((html.match(/src="\/i\/tok\/\d+\/(thumb|web)\?v=a"/g) || []).length, imgs(html)); assert.ok(!html.includes('/samples/')); assert.ok(html.includes('href="/g/tok"'));
+  }
 });
